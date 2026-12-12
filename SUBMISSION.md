@@ -89,8 +89,11 @@ Honest limits
 Ten days of hourly bars is a demonstration window, not a research sample, so the
 confidence intervals are wide by construction. The demo fixture deliberately
 plants a weak signal to prove the machinery; its numbers are not a performance
-claim. No transaction costs or slippage are modelled. The report states all of
-this in the document itself.
+claim. To make sure that is not a single-seed artefact I re-ran the same pipeline
+across seven seeds: direction accuracy 59.3-65.6%, lift over each seed's own
+majority baseline +8.5 to +14.7 points, Spearman IC always positive. The table is
+in docs/robustness.md. No transaction costs or slippage are modelled. The report
+states all of this in the document itself.
 
 Thanks for the time — happy to walk through any part of it.
 

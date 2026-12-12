@@ -30,6 +30,8 @@ Author: **Samar Rai** · samarrai2612@gmail.com
 `docs/preview/report.html` is the committed output of `python run.py demo`, so the
 deliverable can be read without running anything.
 
+![The report: masthead, source coverage, ranked tables](docs/preview/report-top.png)
+
 ---
 
 ## Quick start
@@ -120,6 +122,10 @@ and the reported price is `close(t) x (1 + target_ret)`.
 - Price-level error is reported too (MAE, RMSE, MAPE) because the brief asks for
   a predicted price, not just a sign.
 - Baselines: majority class, momentum, always long.
+- **Seed robustness:** the demo numbers are not a lucky seed. Across seeds 1–23
+  direction accuracy is 59.3–65.6%, lift over each seed's own majority baseline is
+  +8.5 to +14.7 points, and Spearman IC is always positive. The default seed 7 is
+  one of the weaker runs. Table and method in [`docs/robustness.md`](docs/robustness.md).
 
 ---
 
@@ -209,7 +215,8 @@ per day per configuration.
 
 ```
 config/            assets.json, sources.json
-docs/              research.md (contracts, leakage), reproduce.md (actor IDs, inputs, cost)
+docs/              research.md (contracts, leakage), reproduce.md (actor IDs, inputs,
+                   cost), robustness.md (seed sweep), preview/ (rendered report)
 src/hengagent/     pipeline, ingest, normalize, sentiment, technical, features,
                    validation, model, charts, report, report_assets, cli
 tests/             63 deterministic unit + integration tests
