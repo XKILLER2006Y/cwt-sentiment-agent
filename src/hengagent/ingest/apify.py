@@ -80,7 +80,14 @@ def run_actor(
             raise
         path, rows = replay
         rows = rows if isinstance(rows, list) else []
-        FALLBACKS.append(f"{actor}{':' + stream if stream else ''} ({len(rows)} rows from {path.name})")
+        try:
+            age_days = max(0.0, (time.time() - path.stat().st_mtime) / 86400.0)
+        except OSError:
+            age_days = 0.0
+        FALLBACKS.append(
+            f"{actor}{':' + stream if stream else ''} "
+            f"({len(rows)} rows from {path.name}, {age_days:.1f}d old)"
+        )
         LOG.warning(
             "apify %s failed (%s); replaying %d cached rows instead",
             actor, exc, len(rows),
@@ -120,13 +127,16 @@ def _call_actor(actor: str, run_input: dict[str, Any], token: str) -> list[dict]
 
 
 def _start_run(actor: str, run_input: dict[str, Any], token: str) -> dict[str, Any] | list[Any]:
+    # No retry on purpose. This POST creates a billable run, so a retry after a
+    # timeout or a 5xx can start (and bill) a second one whose dataset nobody
+    # reads. A lost start costs nothing; a duplicate start costs money.
     response = http_json(
         "POST",
         _actor_url(actor),
         headers={"Authorization": f"Bearer {token}"},
         payload=run_input,
         timeout=120,
-        retries=2,
+        retries=0,
     )
     if isinstance(response, list):
         return response
@@ -235,11 +245,22 @@ def _keywords_for(config: Config, exchange: str) -> list[str]:
     return keywords
 
 
-def fetch_lihkg(config: Config, token: str, *, cache_dir: Path | None = None) -> list[dict]:
+def fetch_lihkg(
+    config: Config,
+    token: str,
+    *,
+    days: int = 10,
+    cache_dir: Path | None = None,
+) -> list[dict]:
     source = config.sources.get("apify", {}).get("lihkg", {})
     actor = source.get("actor", "claude_code_reviewer/lihkg-scraper")
     run_input = dict(source.get("input", {}))
     run_input["keywords"] = _keywords_for(config, "HKEX")
+    # The actor accepts a relative span only (an ISO date or an omission is a
+    # 400). Without this the CLI's --days applied to every source but this one,
+    # while the manifest recorded a single window for all of them.
+    if days:
+        run_input["dateFrom"] = f"{max(1, days)}d"
     return run_actor(actor, run_input, token, cache_dir=cache_dir)
 
 

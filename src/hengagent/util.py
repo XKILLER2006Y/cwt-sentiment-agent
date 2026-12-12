@@ -64,10 +64,6 @@ def parse_dt(value: Any, default_tz: timezone = UTC) -> datetime:
     return dt.astimezone(UTC)
 
 
-def utcnow() -> datetime:
-    return datetime.now(UTC)
-
-
 def iso(dt: datetime) -> str:
     return dt.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
@@ -99,24 +95,13 @@ def read_json(path: Path | str, default: Any = None) -> Any:
 def write_jsonl(path: Path | str, rows: Iterable[Any]) -> Path:
     target = Path(path)
     ensure_dir(target.parent)
-    with target.open("w", encoding="utf-8") as handle:
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as handle:
         for row in rows:
             payload = row.to_dict() if hasattr(row, "to_dict") else row
             handle.write(json.dumps(payload, ensure_ascii=False, default=_json_default) + "\n")
+    tmp.replace(target)
     return target
-
-
-def read_jsonl(path: Path | str) -> list[dict[str, Any]]:
-    source = Path(path)
-    if not source.exists():
-        return []
-    rows: list[dict[str, Any]] = []
-    with source.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-    return rows
 
 
 def ensure_dir(path: Path | str) -> Path:

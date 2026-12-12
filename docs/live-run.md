@@ -19,22 +19,37 @@ python run.py run           # writes out/report.html from live data
 
 **The live pipeline runs end to end and finds no edge on a ten-day window.**
 
-Direction accuracy 50.2% against a 52.3% majority-class baseline, Spearman IC
-−0.063. That is the honest result, and it is in the report rather than sanded
-off. The demo fixture reaches 60% because it *plants* a signal; the live market
-did not cooperate over these ten days.
+Direction accuracy 47.4% against a 47.9% majority-class baseline, Spearman IC
+−0.057, and a next-bar price error of 0.766% against 0.694% for assuming the
+price never moves. That is the honest result, and it is in the report rather than
+sanded off. The demo fixture reaches 60% because it *plants* a signal; the live
+market did not cooperate over these ten days.
 
 | | Demo (fixture) | Live (real) |
 |---|---:|---:|
-| Posts | 3,501 | 1,535 |
+| Posts | 3,501 | 1,534 |
 | News documents | 208 | 50 |
 | Bars | 600 | 655 |
 | Walk-forward splits | 55 | 120 |
 | Out-of-sample predictions | 550 | 600 |
-| Direction accuracy | 60.2% | **50.2%** |
-| Majority baseline | 46.7% | **52.3%** |
-| Spearman IC | +0.285 | **−0.063** |
-| Price MAPE | 0.515% | 0.769% |
+| Direction accuracy | 60.4% | **47.4%** |
+| Majority baseline | 46.7% | **47.9%** |
+| Spearman IC | +0.289 | **−0.057** |
+| Price MAPE | 0.514% | 0.766% |
+| Price MAPE, no-change baseline | 0.542% | **0.694%** |
+
+These figures come from the run re-executed after the audit fixes of
+2026-12-12, replayed from the same cached pull so the raw inputs are identical.
+Two corrections moved them: exactly-flat bars were being labelled "down" and
+scored as directional (43 of 600), and the Cantonese lexicon read `唔` as
+positive. Both were defects, not tuning; the earlier run reported 50.2% against
+52.3%.
+
+The 95% interval is now clustered by bar clock rather than by row, because ten
+assets share each timestamp and consecutive hours of one asset are correlated.
+On that basis the logistic direction score is **42.1–52.4%** and the majority
+baseline is **41.3–54.4%**: the intervals overlap almost completely, which is the
+honest reading. The ridge sign scored 49.7%, also inside that band.
 
 The numbers are committed rather than retyped: [`live-metrics.json`](live-metrics.json)
 and [`live-manifest.json`](live-manifest.json) are the two files that run produced.

@@ -55,8 +55,9 @@ def _print_summary(result) -> None:
     if price.get("n"):
         print(
             "price n+1  : "
-            f"MAE {price['mae_price']:,.3f} · RMSE {price['rmse_price']:,.3f} · "
-            f"MAPE {price['mape']:.3f}% over {price['n']} predictions"
+            f"MAE {price.get('mae_pct', 0):.3f}% of price · "
+            f"MAPE {price['mape']:.3f}% (persistence {price.get('mape_naive', 0):.3f}%) · "
+            f"{price['n']} predictions"
         )
     replayed = result.manifest.get("replayed_from_cache") or []
     if replayed:
@@ -148,8 +149,10 @@ def _verify(raw_path: str) -> int:
         same = expected == actual
         print(f"sha256      : {'match' if same else 'CHANGED since generation'}")
     else:
-        same = True
-        print("sha256      : no sidecar")
+        # Write_report always emits this file, so its absence is evidence of an
+        # edit, not a reason to skip the check.
+        same = False
+        print("sha256      : MISSING (deleted, not generated)")
     print(f"verdict     : {'watermark intact' if facts['intact'] and same else 'tampered or incomplete'}")
     return 0 if facts["intact"] and same else 1
 
@@ -195,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # `.env` is how the docs tell a reviewer to supply credentials, so it has to
     # be honoured before anything reads an environment variable.
-    from_env = load_env_file(project_root() / ".env")
+    load_env_file(project_root() / ".env")
 
     try:
         if args.command == "demo":

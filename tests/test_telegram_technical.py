@@ -14,7 +14,7 @@ if str(SRC) not in sys.path:
 
 from hengagent.config import load_config
 from hengagent.ingest import telegram
-from hengagent.models import Bar, Post
+from hengagent.models import Bar
 from hengagent.normalize import (
     AliasIndex,
     _channel_info_subscribers,

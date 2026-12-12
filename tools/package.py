@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {"__pycache__", ".git", ".venv", "node_modules", ".mypy_cache", ".pytest_cache", "render"}
+SKIP_DIRS = {"__pycache__", ".git", ".venv", "node_modules", ".mypy_cache", ".pytest_cache", "render", "out"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".zip", ".log", ".png"}
 SKIP_NAMES = {".env", ".DS_Store"}
 STAMP = (2026, 12, 11, 0, 0, 0)

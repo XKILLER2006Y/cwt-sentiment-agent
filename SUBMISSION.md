@@ -10,7 +10,7 @@ Author: Samar Rai · samarrai2612@gmail.com
 
 - [x] Repository pushed — `https://github.com/XKILLER2006Y/cwt-sentiment-agent`.
 - [x] `APIFY_TOKEN` and `EXA_API_KEY` supplied (pasted in the email, never committed).
-- [x] `python run.py selftest` green — 100 tests.
+- [x] `python run.py selftest` green — 115 tests.
 - [x] `python run.py demo` produced `out/report.html`.
 - [x] `python run.py verify` exits 0.
 - [x] A real live pull was performed; results in `docs/live-run.md`.
@@ -60,13 +60,15 @@ sample.
 I ran it live, and it says the signal is not there
 --------------------------------------------------
 I would rather lead with this than bury it. The full run over ten days of real
-data — 1,535 social posts, 50 news documents, 120 walk-forward splits, 600
+data — 1,534 social posts, 50 news documents, 120 walk-forward splits, 600
 out-of-sample predictions — scores:
 
-    direction accuracy   50.2%      majority-class baseline  52.3%
-    Spearman IC          -0.063     price MAPE               0.769%
+    direction accuracy   47.4%      majority-class baseline  47.9%
+    Spearman IC          -0.057     price MAPE               0.766%
+                                   price MAPE, no-change     0.694%
 
-No edge. The demo in the repository reaches 60% only because the offline fixture
+No edge, and the price model is beaten by assuming nothing moves. The demo in the
+repository reaches 60% only because the offline fixture
 plants a weak signal to prove the machinery recovers it without leakage; that is
 not a performance claim and the report says so in the document.
 
@@ -93,7 +95,7 @@ Reproduce in 30 seconds, no keys
 --------------------------------
     git clone https://github.com/XKILLER2006Y/cwt-sentiment-agent
     cd cwt-sentiment-agent
-    python run.py selftest     # 100 tests
+    python run.py selftest     # 115 tests
     python run.py demo         # offline run, writes out/report.html
     python run.py verify       # watermark + sha256 check
 
@@ -127,10 +129,10 @@ Honest limits
 -------------
 Ten days of hourly bars is a demonstration window, not a research sample, so the
 confidence intervals are wide by construction. The demo fixture plants a signal;
-across seven seeds direction accuracy is 59.3-65.6% and IC is always positive,
+across seven seeds direction accuracy is 60.4-65.5% and IC is always positive,
 which shows the harness recovers a known signal reliably and nothing more
 (docs/robustness.md). With the social and news blocks removed the model scores
-51.0% against a 52.3% baseline, so the sentiment features are what carry the
+48.4% against a 46.7% baseline, so the sentiment features are what carry the
 demo result. No transaction costs or slippage modelled. Signals are research
 output, not advice.
 

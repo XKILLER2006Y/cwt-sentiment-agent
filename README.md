@@ -42,7 +42,7 @@ Python 3.10+. No third-party packages — the whole pipeline is stdlib.
 python run.py doctor      # config, tokens, actors, output dir
 python run.py demo        # offline synthetic run, no API keys
 python run.py verify      # report watermark + sha256 sidecar
-python run.py selftest    # 100 tests
+python run.py selftest    # 115 tests
 python tools/package.py   # rebuild the release zip
 ```
 
@@ -121,12 +121,14 @@ and the reported price is `close(t) x (1 + target_ret)`.
 - Minimum 40 training rows before the first prediction.
 - Metrics: direction accuracy, balanced accuracy, MAE, Spearman IC, and 95%
   bootstrap confidence intervals over out-of-sample predictions.
-- Price-level error is reported too (MAE, RMSE, MAPE) because the brief asks for
-  a predicted price, not just a sign.
-- Baselines: majority class, momentum, always long.
+- Price-level error is reported too (MAE as a share of price, RMSE, MAPE) beside
+  the "assume the price never moves" baseline, because the brief asks for a
+  predicted price and an absolute error across a 5-HKD and a 400,000-KRW stock
+  says nothing.
+- Baselines: majority class, momentum, always long, price persistence.
 - **Seed robustness:** the demo numbers are not a lucky seed. Across seeds 1–23
-  direction accuracy is 59.3–65.6%, lift over each seed's own majority baseline is
-  +8.5 to +14.7 points, and Spearman IC is always positive. The default seed 7 is
+  direction accuracy is 60.4–65.5%, lift over each seed's own majority baseline is
+  +8.0 to +15.3 points, and Spearman IC is always positive. The default seed 7 is
   one of the weaker runs. Table and method in [`docs/robustness.md`](docs/robustness.md).
 
 ---
@@ -218,13 +220,15 @@ Caching means one paid pull per day per configuration.
   modelled. Signals are research output, not investment advice.
 - The demo fixture deliberately contains a planted signal; its accuracy and
   return figures prove the machinery, not a market edge.
-- **The live run finds no edge on a ten-day window**: 50.2% direction accuracy
-  against a 52.3% majority baseline, IC −0.063. The demo reaches 60% because the
-  fixture plants a signal; the market did not cooperate. Two structural reasons
-  are measured in [`docs/live-run.md`](docs/live-run.md): LIHKG's search matches
-  thread titles only, so it yields almost nothing per ticker, and the Naver stock
-  board is mostly politics and spam rather than sentiment about the stock.
-  Both are disclosed in the report itself rather than hidden.
+- **The live run finds no edge on a ten-day window**: 47.4% direction accuracy
+  against a 47.9% majority baseline, IC −0.057, and a next-bar price error of
+  0.766% against 0.694% for assuming the price never moves. The demo reaches 60%
+  because the fixture plants a signal; the market did not cooperate. Two
+  structural reasons are measured in [`docs/live-run.md`](docs/live-run.md):
+  LIHKG's search matches thread titles only, so it yields almost nothing per
+  ticker, and the Naver stock board is mostly politics and spam rather than
+  sentiment about the stock. Both are disclosed in the report itself rather than
+  hidden.
 
 ---
 

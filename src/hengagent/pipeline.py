@@ -83,7 +83,7 @@ def _live_bundle(
 
     if token:
         LOG.info("fetching LIHKG threads (Apify)")
-        lihkg_raw = apify.fetch_lihkg(config, token, cache_dir=cache)
+        lihkg_raw = apify.fetch_lihkg(config, token, days=days, cache_dir=cache)
         LOG.info("fetching Naver discussions (Apify)")
         naver_raw = apify.fetch_naver(config, token, days=days, cache_dir=cache)
         LOG.info("fetching Telegram mentions (Apify)")
@@ -265,10 +265,18 @@ def _write_predictions(path: Path, predictions: list[dict]) -> None:
 
 
 def _price_metrics(predictions: list[dict]) -> dict[str, float]:
-    """Price-level error, which is what the brief actually asks to check."""
+    """Price-level error, with the persistence baseline beside it.
+
+    The next-bar price is anchored to the current close, so the error is
+    dominated by how far the bar moved at all. Quoting MAPE without the
+    "assume the price does not move" number makes any model look accurate.
+    """
     errors: list[float] = []
     pct_errors: list[float] = []
     squared: list[float] = []
+    rel_squared: list[float] = []
+    naive_errors: list[float] = []
+    naive_pct: list[float] = []
     for row in predictions:
         close = float(row.get("close") or 0.0)
         if close <= 0:
@@ -278,14 +286,26 @@ def _price_metrics(predictions: list[dict]) -> dict[str, float]:
         error = abs(pred_price - actual_price)
         errors.append(error)
         squared.append(error * error)
-        pct_errors.append(error / actual_price if actual_price else 0.0)
+        relative = error / actual_price if actual_price else 0.0
+        pct_errors.append(relative)
+        rel_squared.append(relative * relative)
+        naive = abs(close - actual_price)
+        naive_errors.append(naive)
+        naive_pct.append(naive / actual_price if actual_price else 0.0)
     if not errors:
         return {"n": 0}
     return {
         "n": len(errors),
+        # Absolute error is dominated by whichever asset has the largest price
+        # (a 400,000-KRW bar next to a 5-HKD one), so the percentage error is
+        # the number worth quoting.
         "mae_price": round(sum(errors) / len(errors), 6),
         "rmse_price": round(math.sqrt(sum(squared) / len(squared)), 6),
+        "mae_pct": round(100.0 * sum(pct_errors) / len(pct_errors), 4),
+        "rmse_pct": round(100.0 * math.sqrt(sum(rel_squared) / len(rel_squared)), 4),
         "mape": round(100.0 * sum(pct_errors) / len(pct_errors), 4),
+        "mae_price_naive": round(sum(naive_errors) / len(naive_errors), 6),
+        "mape_naive": round(100.0 * sum(naive_pct) / len(naive_pct), 4),
     }
 
 
@@ -363,8 +383,18 @@ def run_pipeline(
         logistic_lam=logistic_lam,
     )
     latest = _latest_snapshot(config, bars, rows, fitted, posts, news)
+    rendered = {item["symbol"] for item in latest}
+    missing = [asset.symbol for asset in config.assets if asset.symbol not in rendered]
+    if missing:
+        LOG.warning(
+            "no feature rows for %d configured symbol(s), so they are absent from the report: %s",
+            len(missing), ", ".join(missing),
+        )
     price_metrics = _price_metrics(metrics.get("predictions", []))
     source_map = _source_map(config, posts, mode)
+    # Actors that failed live and were served from the last successful pull.
+    # Recorded rather than hidden: a replayed source is not a fresh source.
+    replayed = list(apify.FALLBACKS) + list(exa.EXA_FALLBACKS)
 
     generated_at = datetime.now(timezone.utc)
     markup = render_report(
@@ -379,6 +409,7 @@ def run_pipeline(
         mode=mode,
         generated_at=generated_at,
         window=_window(bars),
+        replayed=replayed,
     )
 
     report_path = write_report(target / "report.html", markup)
@@ -386,6 +417,7 @@ def run_pipeline(
         target / "metrics.json",
         {
             "n": metrics.get("n", 0),
+            "n_direction": metrics.get("n_direction", 0),
             "splits": len(splits),
             "features": list(FEATURE_NAMES),
             "methods": metrics.get("methods", {}),
@@ -419,6 +451,7 @@ def run_pipeline(
             "feature_rows": len(rows),
             "splits": len(splits),
             "predictions": metrics.get("n", 0),
+            "directional_predictions": metrics.get("n_direction", 0),
         },
         "sources": {
             "social_per_exchange": source_map,
@@ -444,7 +477,6 @@ def run_pipeline(
 
     # Actors that failed live and were served from the last successful pull.
     # Recorded rather than hidden: a replayed source is not a fresh source.
-    replayed = list(apify.FALLBACKS) + list(exa.EXA_FALLBACKS)
     if replayed:
         manifest["replayed_from_cache"] = replayed
     manifest_path = write_json(target / "manifest.json", manifest)

@@ -10,6 +10,10 @@ from .models import Asset, News, Post
 from .util import parse_dt, sha256_text
 
 
+# Characters that turn a bare number into a quantity in HK Chinese text.
+MEASURE_WORDS = "呎蚊元年月日萬万倍層樓戶間張隻位名歲次米克噸"
+
+
 class AliasIndex:
     """Matches asset names, tickers and cashtags in free text."""
 
@@ -25,6 +29,16 @@ class AliasIndex:
     @staticmethod
     def _alias_pattern(alias: str) -> str:
         escaped = re.escape(alias)
+        if alias.isdigit():
+            # HK Chinese puts a measure word straight after a number, so a bare
+            # ticker alias matches quantities: "700呎" is a flat's size and
+            # "1299年" is a year. Numbers inside Latin text keep the word
+            # boundary they already had.
+            return rf"(?<![0-9A-Za-z]){escaped}(?![0-9A-Za-z{MEASURE_WORDS}])"
+        if _has_hangul(alias):
+            # "삼성" must not match inside "삼성SDI" or "삼성전자": those are
+            # different listed companies, and the full form has its own alias.
+            return rf"(?<![가-힣A-Za-z0-9]){escaped}(?![가-힣A-Za-z0-9])"
         if alias.isascii():
             return rf"(?<![A-Za-z0-9]){escaped}(?![A-Za-z0-9])"
         return escaped
@@ -205,8 +219,28 @@ def normalize_exa(items: Iterable[dict], config: Config, index: AliasIndex) -> l
     return news
 
 
-def _keyword_asset_index(config: Config) -> list[tuple[str, Any]]:
-    """(keyword, asset) pairs used to attribute Telegram posts.
+def _has_hangul(text: str) -> bool:
+    return any("\uac00" <= char <= "\ud7a3" for char in text)
+
+
+def _term_pattern(term: str) -> re.Pattern[str]:
+    """A keyword pattern that cannot run into a longer company name.
+
+    Plain substring matching credited every "삼성SDI" post to Samsung
+    Electronics and every "카카오뱅크" post to Kakao Corp; both are separate
+    listed companies. A Latin or Hangul keyword now needs a non-word character
+    on both sides, so `삼성` matches "삼성 좋다" but not "삼성전자".
+    """
+    escaped = re.escape(term)
+    if _has_hangul(term):
+        return re.compile(rf"(?<![가-힣A-Za-z0-9]){escaped}(?![가-힣A-Za-z0-9])", re.IGNORECASE)
+    if term.isascii():
+        return re.compile(rf"(?<![A-Za-z0-9]){escaped}(?![A-Za-z0-9])", re.IGNORECASE)
+    return re.compile(escaped)
+
+
+def _keyword_asset_index(config: Config) -> list[tuple[re.Pattern[str], Any]]:
+    """Compiled (keyword, asset) patterns used to attribute Telegram posts.
 
     The keyword actor bills per keyword and reports `matched_keywords`, so the
     exact term that found the post is the most precise attribution available.
@@ -217,8 +251,9 @@ def _keyword_asset_index(config: Config) -> list[tuple[str, Any]]:
         for term in terms:
             if term:
                 pairs.append((str(term), asset))
+    # Longest first, so "삼성전자" wins over "삼성" when both appear.
     pairs.sort(key=lambda pair: len(pair[0]), reverse=True)
-    return pairs
+    return [(_term_pattern(term), asset) for term, asset in pairs]
 
 
 def normalize_telegram(
@@ -252,8 +287,8 @@ def normalize_telegram(
         haystack = " ".join(str(term) for term in matched_terms) + " " + text
 
         candidates: list[Any] = []
-        for term, asset in pairs:
-            if term.casefold() in haystack.casefold():
+        for pattern, asset in pairs:
+            if pattern.search(haystack):
                 if asset not in candidates:
                     candidates.append(asset)
         if not candidates:

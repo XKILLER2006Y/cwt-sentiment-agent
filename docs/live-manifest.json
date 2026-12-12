@@ -6,7 +6,7 @@
     "email": "samarrai2612@gmail.com"
   },
   "mode": "live",
-  "generated_at": "2026-12-12T09:52:51.861363Z",
+  "generated_at": "2026-12-12T11:06:57.399018Z",
   "seed": 7,
   "days": 10,
   "bar_minutes": 60,
@@ -24,12 +24,13 @@
     "373220.KS"
   ],
   "counts": {
-    "posts": 1535,
+    "posts": 1534,
     "news": 50,
     "bars": 655,
     "feature_rows": 655,
     "splits": 120,
-    "predictions": 600
+    "predictions": 600,
+    "directional_predictions": 557
   },
   "sources": {
     "social_per_exchange": {
@@ -66,14 +67,18 @@
   },
   "price_error": {
     "n": 600,
-    "mae_price": 2375.099036,
-    "rmse_price": 9092.149413,
-    "mape": 0.7688
+    "mae_price": 2374.391099,
+    "rmse_price": 9129.949652,
+    "mae_pct": 0.7662,
+    "rmse_pct": 1.2257,
+    "mape": 0.7662,
+    "mae_price_naive": 2244.6428,
+    "mape_naive": 0.6944
   },
   "replayed_from_cache": [
-    "claude_code_reviewer/lihkg-scraper (6 rows from d0435b970272894a59664a4377d4fdfaed606bfa14e39aec2d9a78e4a802de00.json)",
-    "hgservices/naver-stock-discussion-scraper (1250 rows from dc26c8cbd5cbde0cb8dd8f1fe1f1a3aa2cce3861687f8e0b15a7235ea5eaaafe.json)",
-    "lofomachines/telegram-keyword-search-scraper:HKEX (176 rows from ee32526dd89d20f0f16f8a7e7ca730790de849951b7173270ae0640c026c6de1.json)",
-    "lofomachines/telegram-keyword-search-scraper:KRX (14 rows from a7a2eedc7b920ebefbc04093eac7ee1b41b7622c409c9eec8c024b5cbfb7b708.json)"
+    "claude_code_reviewer/lihkg-scraper (6 rows from d0435b970272894a59664a4377d4fdfaed606bfa14e39aec2d9a78e4a802de00.json, 0.1d old)",
+    "hgservices/naver-stock-discussion-scraper (1250 rows from dc26c8cbd5cbde0cb8dd8f1fe1f1a3aa2cce3861687f8e0b15a7235ea5eaaafe.json, 0.1d old)",
+    "lofomachines/telegram-keyword-search-scraper:HKEX (176 rows from ee32526dd89d20f0f16f8a7e7ca730790de849951b7173270ae0640c026c6de1.json, 0.1d old)",
+    "lofomachines/telegram-keyword-search-scraper:KRX (14 rows from a7a2eedc7b920ebefbc04093eac7ee1b41b7622c409c9eec8c024b5cbfb7b708.json, 0.1d old)"
   ]
 }

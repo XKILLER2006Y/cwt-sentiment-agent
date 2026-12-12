@@ -40,24 +40,33 @@ def atr_at(bars: Sequence[Bar], index: int, *, period: int = 14) -> float:
 
 
 def rsi_at(bars: Sequence[Bar], index: int, *, period: int = 14) -> float:
-    """Wilder RSI. 50 when there is not enough history or no movement."""
-    start = max(1, index - period + 1)
-    gains = 0.0
-    losses = 0.0
-    count = 0
-    for cursor in range(start, index + 1):
-        change = bars[cursor].close - bars[cursor - 1].close
-        if change >= 0:
-            gains += change
-        else:
-            losses -= change
-        count += 1
-    if count == 0 or (gains == 0.0 and losses == 0.0):
+    """Wilder RSI. 50 when there is not enough history or no movement.
+
+    Wilder's average is recursive: seed with the simple mean of the first
+    `period` changes, then smooth each later change. Taking a simple mean of the
+    last `period` changes instead is a different (and noisier) oscillator.
+    """
+    if index < 1:
         return 50.0
-    if losses == 0.0:
+    changes = [bars[cursor].close - bars[cursor - 1].close for cursor in range(1, index + 1)]
+    if not changes:
+        return 50.0
+    gains = [change if change > 0 else 0.0 for change in changes]
+    losses = [-change if change < 0 else 0.0 for change in changes]
+    if len(changes) <= period:
+        avg_gain = sum(gains) / len(gains)
+        avg_loss = sum(losses) / len(losses)
+    else:
+        avg_gain = sum(gains[:period]) / period
+        avg_loss = sum(losses[:period]) / period
+        for gain, loss in zip(gains[period:], losses[period:]):
+            avg_gain = (avg_gain * (period - 1) + gain) / period
+            avg_loss = (avg_loss * (period - 1) + loss) / period
+    if avg_gain == 0.0 and avg_loss == 0.0:
+        return 50.0
+    if avg_loss == 0.0:
         return 100.0
-    rs = (gains / count) / (losses / count)
-    return 100.0 - (100.0 / (1.0 + rs))
+    return 100.0 - (100.0 / (1.0 + avg_gain / avg_loss))
 
 
 def _fractal_levels(bars: Sequence[Bar], index: int, *, k: int = 2) -> tuple[list[float], list[float]]:
@@ -100,7 +109,10 @@ def _cluster(levels: list[float], tolerance: float) -> list[float]:
     ordered = sorted(levels)
     clusters: list[list[float]] = [[ordered[0]]]
     for value in ordered[1:]:
-        if value - clusters[-1][-1] <= tolerance:
+        # Compare against the cluster's first member, not the last one added.
+        # Single linkage lets a chain of levels each within `tolerance` of the
+        # previous merge a band far wider than `tolerance`.
+        if value - clusters[-1][0] <= tolerance:
             clusters[-1].append(value)
         else:
             clusters.append([value])

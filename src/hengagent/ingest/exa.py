@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -70,7 +71,11 @@ def fetch_news(config: Config, key: str, *, days: int | None = None, cache_dir: 
                     if replay is None:
                         raise
                     path, results = replay
-                    EXA_FALLBACKS.append(f"{asset.symbol} ({path.name})")
+                    try:
+                        age_days = max(0.0, (time.time() - path.stat().st_mtime) / 86400.0)
+                    except OSError:
+                        age_days = 0.0
+                    EXA_FALLBACKS.append(f"{asset.symbol} ({path.name}, {age_days:.1f}d old)")
                     LOG.warning("exa %s failed (%s); replaying cached news", asset.symbol, exc)
             else:
                 results = _search(asset, lookback, cfg, key)

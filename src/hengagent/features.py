@@ -211,19 +211,3 @@ def build_features(
     rows.sort(key=lambda row: (row.ts, row.symbol))
     return rows
 
-
-def support_resistance(bars: list[Bar], *, lookback: int = 12) -> dict[str, float]:
-    """Backwards-compatible wrapper around the technical levels engine."""
-    if not bars:
-        return {"support": 0.0, "resistance": 0.0, "pivot": 0.0, "s1": 0.0, "r1": 0.0}
-    series = sorted(bars, key=lambda bar: bar.ts)
-    levels = levels_at(series, len(series) - 1)
-    return {
-        "support": levels.support,
-        "resistance": levels.resistance,
-        "pivot": levels.pivot,
-        "s1": levels.s1,
-        "r1": levels.r1,
-        "atr": levels.atr,
-        "rsi": levels.rsi,
-    }

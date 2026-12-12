@@ -299,11 +299,30 @@ def render_report(
     mode: str,
     generated_at: datetime | None = None,
     window: str = "",
+    replayed: list[str] | None = None,
 ) -> str:
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     labels = source_labels or {}
     source_map = source_map or {}
     price_metrics = price_metrics or {}
+
+    # A symbol whose bars never arrived is silently absent from the table, so the
+    # card has to count what was rendered, not what was configured.
+    shown_assets = len(latest) or len(config.assets)
+    if shown_assets == len(config.assets):
+        per_exchange = len(config.assets) // max(1, len(config.exchanges))
+        asset_hint = f"{len(config.exchanges)} exchanges × {per_exchange}"
+    else:
+        asset_hint = f"{shown_assets} of {len(config.assets)} configured — one symbol has no bars"
+
+    replay_note = ""
+    if replayed:
+        replay_note = (
+            '<p class="lede"><b>Served from cache.</b> '
+            + _esc("; ".join(replayed))
+            + " — these sources returned no fresh rows for this run, so the figures"
+            " below replay their last successful pull.</p>"
+        )
 
     sources: dict[str, int] = {}
     for post in posts:
@@ -364,12 +383,12 @@ def render_report(
     price_cards = ""
     if price_metrics.get("n"):
         price_cards = (
-            f'<div class="card"><div class="label">Next-bar price MAE</div>'
-            f'<div class="value">{price_metrics.get("mae_price", 0):,.3f}</div>'
-            f'<div class="hint">mean absolute price error</div></div>'
+            f'<div class="card"><div class="label">Next-bar price error</div>'
+            f'<div class="value">{price_metrics.get("mae_pct", 0):.3f}%</div>'
+            f'<div class="hint">mean absolute error, as a share of the price</div></div>'
             f'<div class="card"><div class="label">MAPE</div>'
             f'<div class="value">{price_metrics.get("mape", 0):.3f}%</div>'
-            f'<div class="hint">n = {price_metrics.get("n", 0):,} predictions</div></div>'
+            f'<div class="hint">vs {price_metrics.get("mape_naive", 0):.3f}% if the price never moved</div></div>'
         )
 
     return f"""<!DOCTYPE html>
@@ -422,12 +441,12 @@ def render_report(
 </nav>
 {banner}
 <div class="cards">
-  <div class="card"><div class="label">Assets</div><div class="value">{len(config.assets)}</div><div class="hint">{len(config.exchanges)} exchanges × 5</div></div>
+  <div class="card"><div class="label">Assets</div><div class="value">{shown_assets}</div><div class="hint">{_esc(asset_hint)}</div></div>
   <div class="card"><div class="label">Social posts</div><div class="value">{len(posts):,}</div><div class="hint">{_esc(source_text)}</div></div>
   <div class="card"><div class="label">News docs</div><div class="value">{len(news):,}</div><div class="hint">{_esc("Exa news search" if mode == "live" else "synthetic news fixture")}</div></div>
   <div class="card {'good' if lift > 0 else 'bad'}"><div class="label">Direction accuracy</div><div class="value">{accuracy_text}</div><div class="hint">majority baseline {baseline_text} · {lift:+.1f} pts</div></div>
   <div class="card"><div class="label">Spearman IC</div><div class="value">{ic_text}</div><div class="hint">predicted vs realised return</div></div>
-  <div class="card"><div class="label">Out-of-sample n</div><div class="value">{metrics.get("n", 0):,}</div><div class="hint">{metrics.get("splits", 0) if "splits" in metrics else ""} walk-forward splits</div></div>
+  <div class="card"><div class="label">Out-of-sample n</div><div class="value">{metrics.get("n", 0):,}</div><div class="hint">{metrics.get("splits", 0)} splits · {metrics.get("n_direction") or metrics.get("n", 0):,} directional</div></div>
   <div class="card"><div class="label">Reach captured</div><div class="value">{followers_known:,}</div><div class="hint">posts carrying an author/channel follower count</div></div>
   {price_cards}
 </div>
@@ -437,6 +456,7 @@ def render_report(
 Telegram; KRX reads Naver Finance discussion boards and Telegram. The counts below are posts that both
 matched an asset and carried a usable timestamp, so a zero here is a real coverage gap, not a rendering
 choice.</p>
+{replay_note}
 <div class="grid3">{"".join(coverage_panels)}</div>
 
 <div class="sec" id="ranked"><span class="n">02</span><h2>Ranked snapshot</h2><span class="tag">sortable</span></div>

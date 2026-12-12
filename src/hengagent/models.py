@@ -227,7 +227,7 @@ class FeatureRow:
 
     @property
     def target_dir(self) -> int | None:
-        if self.target_ret is None:
+        if self.target_ret is None or self.target_ret == 0.0:
             return None
         return 1 if self.target_ret > 0 else 0
 

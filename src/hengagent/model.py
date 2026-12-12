@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Sequence
 
 from .models import FeatureRow
 from .validation import Split
@@ -18,7 +18,9 @@ def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
     for column in range(size):
         pivot = max(range(column, size), key=lambda row: abs(work[row][column]))
         if abs(work[pivot][column]) < 1e-12:
-            work[pivot][column] = 1e-12
+            # Preserve the sign of a tiny pivot; forcing +1e-12 on a negative
+            # value flips the elimination step.
+            work[pivot][column] = 1e-12 if work[pivot][column] >= 0 else -1e-12
         work[column], work[pivot] = work[pivot], work[column]
         divisor = work[column][column]
         for j in range(column, size + 1):
@@ -202,15 +204,40 @@ def spearman(left: Sequence[float], right: Sequence[float]) -> float:
     return numerator / denominator if denominator else 0.0
 
 
-def bootstrap_ci(values: Sequence[float], *, iterations: int = 1000, seed: int = 7, alpha: float = 0.05) -> tuple[float, float]:
+def bootstrap_ci(
+    values: Sequence[float],
+    *,
+    groups: Sequence[Any] | None = None,
+    iterations: int = 1000,
+    seed: int = 7,
+    alpha: float = 0.05,
+) -> tuple[float, float]:
+    """Cluster bootstrap over `groups` (one group per timestamp).
+
+    Predictions from the same bar clock are not independent: consecutive hourly
+    bars of one asset are serially correlated and all assets share the same
+    timestamps. Resampling individual rows pretends n=600 when the independent
+    unit count is closer to the number of timestamps, and the interval comes out
+    far too narrow.
+    """
     if not values:
         return 0.0, 0.0
+    if groups is None or len(groups) != len(values):
+        groups = list(range(len(values)))
+    buckets: dict[Any, list[float]] = {}
+    for key, value in zip(groups, values):
+        buckets.setdefault(key, []).append(value)
+    keys = list(buckets)
     rng = random.Random(seed)
-    count = len(values)
     stats = []
     for _ in range(iterations):
-        total = sum(values[rng.randrange(count)] for _ in range(count))
-        stats.append(total / count)
+        total = 0.0
+        count = 0
+        for _ in range(len(keys)):
+            chosen = buckets[keys[rng.randrange(len(keys))]]
+            total += sum(chosen)
+            count += len(chosen)
+        stats.append(total / count if count else 0.0)
     stats.sort()
     low = stats[max(0, int((alpha / 2.0) * iterations) - 1)]
     high = stats[min(iterations - 1, int((1.0 - alpha / 2.0) * iterations))]
@@ -223,10 +250,11 @@ def _summarize(
     *,
     truth_ret: Sequence[float] | None = None,
     predicted_ret: Sequence[float] | None = None,
+    groups: Sequence[Any] | None = None,
     seed: int = 7,
 ) -> dict:
     hit = [1.0 if a == b else 0.0 for a, b in zip(truth, predicted)]
-    low, high = bootstrap_ci(hit, seed=seed)
+    low, high = bootstrap_ci(hit, groups=groups, seed=seed)
     summary = {
         "n": len(truth),
         "accuracy": round(accuracy(truth, predicted), 4),
@@ -257,11 +285,15 @@ def fit_full(
     labeled = [row for row in rows if row.target_ret is not None]
     if not labeled:
         raise ValueError("no labelled rows to fit")
-    X = [row.x for row in labeled]
-    y_ret = [float(row.target_ret) for row in labeled]
-    y_dir = [int(row.target_dir) for row in labeled]
-    ridge = Ridge(lam=lam).fit(X, y_ret)
-    logistic = Logistic(lam=logistic_lam).fit(X, y_dir)
+    # A bar that closes exactly where it opened has no direction, so it cannot
+    # train or score a classifier. It still belongs in the regression.
+    classified = [row for row in labeled if row.target_dir is not None]
+    if not classified:
+        raise ValueError("no directional labels to fit")
+    ridge = Ridge(lam=lam).fit([row.x for row in labeled], [float(row.target_ret) for row in labeled])
+    logistic = Logistic(lam=logistic_lam).fit(
+        [row.x for row in classified], [int(row.target_dir) for row in classified]
+    )
     return FittedModels(ridge=ridge, logistic=logistic, importance=ridge.importance(feature_names))
 
 
@@ -275,26 +307,35 @@ def evaluate(
     seed: int = 7,
 ) -> dict:
     predictions: list[dict] = []
+    weight_sum = [0.0] * len(feature_names)
+    fitted_splits = 0
     for split in splits:
         train = [rows[index] for index in split.train]
         test = [rows[index] for index in split.test]
         if not train or not test:
             continue
-        X_train = [row.x for row in train]
-        y_ret = [float(row.target_ret) for row in train]
-        y_dir = [int(row.target_dir) for row in train]
-        ridge = Ridge(lam=lam).fit(X_train, y_ret)
-        logistic = Logistic(lam=logistic_lam).fit(X_train, y_dir)
+        train_cls = [row for row in train if row.target_dir is not None]
+        test_cls = [row for row in test if row.target_dir is not None]
+        if not train_cls or not test_cls:
+            # A split made only of exactly-flat bars scores nothing in
+            # classification; the regression still uses every labelled row.
+            continue
+        ridge = Ridge(lam=lam).fit(
+            [row.x for row in train], [float(row.target_ret) for row in train]
+        )
+        logistic = Logistic(lam=logistic_lam).fit(
+            [row.x for row in train_cls], [int(row.target_dir) for row in train_cls]
+        )
         predicted_ret = ridge.predict([row.x for row in test])
         probabilities = logistic.predict_proba([row.x for row in test])
-        majority = 1 if (sum(y_dir) / len(y_dir)) >= 0.5 else 0
+        majority = 1 if (sum(int(row.target_dir) for row in train_cls) / len(train_cls)) >= 0.5 else 0
         for row, prediction, probability in zip(test, predicted_ret, probabilities):
             predictions.append(
                 {
                     "symbol": row.symbol,
                     "ts": row.ts,
                     "close": row.close,
-                    "y_dir": int(row.target_dir),
+                    "y_dir": row.target_dir,
                     "y_ret": float(row.target_ret),
                     "ridge_ret": prediction,
                     "ridge_dir": 1 if prediction > 0 else 0,
@@ -305,30 +346,50 @@ def evaluate(
                     "long_dir": 1,
                 }
             )
+        weight_sum = [total + weight for total, weight in zip(weight_sum, ridge.weights)]
+        fitted_splits += 1
 
     if not predictions:
-        return {"n": 0, "methods": {}, "predictions": [], "importance": []}
+        return {"n": 0, "n_direction": 0, "methods": {}, "predictions": [], "importance": []}
 
-    truth_dir = [row["y_dir"] for row in predictions]
+    # Direction metrics score only the bars that actually moved; regression
+    # metrics keep every prediction, flat bars included.
+    directional = [row for row in predictions if row["y_dir"] is not None]
+    truth_dir = [int(row["y_dir"]) for row in directional]
     truth_ret = [row["y_ret"] for row in predictions]
+    # Cluster the interval by bar clock, not by row.
+    groups = [row["ts"] for row in directional]
     methods = {
         "ridge": _summarize(
             truth_dir,
-            [row["ridge_dir"] for row in predictions],
+            [row["ridge_dir"] for row in directional],
             truth_ret=truth_ret,
             predicted_ret=[row["ridge_ret"] for row in predictions],
+            groups=groups,
             seed=seed,
         ),
-        "logistic": _summarize(truth_dir, [row["logistic_dir"] for row in predictions], seed=seed),
-        "majority": _summarize(truth_dir, [row["majority_dir"] for row in predictions], seed=seed),
-        "momentum": _summarize(truth_dir, [row["momentum_dir"] for row in predictions], seed=seed),
-        "always_long": _summarize(truth_dir, [row["long_dir"] for row in predictions], seed=seed),
+        "logistic": _summarize(truth_dir, [row["logistic_dir"] for row in directional], groups=groups, seed=seed),
+        "majority": _summarize(truth_dir, [row["majority_dir"] for row in directional], groups=groups, seed=seed),
+        "momentum": _summarize(truth_dir, [row["momentum_dir"] for row in directional], groups=groups, seed=seed),
+        "always_long": _summarize(truth_dir, [row["long_dir"] for row in directional], groups=groups, seed=seed),
     }
 
-    fitted = fit_full(rows, feature_names=feature_names, lam=lam, logistic_lam=logistic_lam)
+    # Feature importance from the models that actually made the predictions,
+    # averaged across splits. Fitting one model on the whole sample would let
+    # the test window shape the weights.
+    if fitted_splits:
+        importance = [
+            {"feature": name, "weight": round(weight / fitted_splits, 5)}
+            for name, weight in zip(feature_names, weight_sum)
+        ]
+        importance.sort(key=lambda item: abs(item["weight"]), reverse=True)
+    else:
+        importance = fit_full(rows, feature_names=feature_names, lam=lam, logistic_lam=logistic_lam).importance
+
     return {
         "n": len(predictions),
+        "n_direction": len(directional),
         "methods": methods,
         "predictions": predictions,
-        "importance": fitted.importance,
+        "importance": importance,
     }

@@ -92,8 +92,32 @@ _CJK_PATTERN = re.compile(
 
 _EN_TOKEN = re.compile(r"[a-z']+")
 _NEGATORS_EN = frozenset({"not", "no", "never", "without", "isn't", "aren't", "don't", "doesn't", "won't"})
-_NEGATORS_ZH = ("不", "沒", "冇", "無", "未")
+# `唔` is the ordinary Cantonese negator for verbs and adjectives ("唔升",
+# "唔好", "唔會"). Without it every Cantonese negation scored the opposite way.
+_NEGATORS_ZH = ("不", "沒", "冇", "無", "未", "唔", "勿", "咪", "甭")
 _NEGATORS_KO = ("안", "않", "없", "못")
+
+# Compounds that contain a negator glyph but do not negate what follows.
+# "不過" is "however" and "無啦啦" is "for no reason"; treating their `不`/`無`
+# as a negator inverted the next sentiment term in the most common HK phrasing.
+_NON_NEGATING_ZH = (
+    "不過", "唔過", "無啦啦", "冇啦啦", "無論", "唔通", "唔單止", "不單", "不只",
+    "唔止", "不嬲", "不斷",
+)
+
+# Negation is preverbal and adjacent, so only the characters immediately before
+# the term count. A wider window turns "唔知幾時跌" (don't know when it falls)
+# into a positive statement about falling.
+_NEGATION_WINDOW = 3
+
+
+def _negated(text: str, start: int, negators: tuple[str, ...]) -> bool:
+    window = text[max(0, start - _NEGATION_WINDOW):start]
+    if not window:
+        return False
+    for phrase in _NON_NEGATING_ZH:
+        window = window.replace(phrase, "\u3000" * len(phrase))
+    return any(negator in window for negator in negators)
 
 POSITIVE_CUT = 0.15
 NEGATIVE_CUT = -0.15
@@ -125,9 +149,8 @@ def lexicon_score(text: str) -> Scored:
     for match in _CJK_PATTERN.finditer(text):
         term = match.group(0)
         weight = _CJK_LEXICON[term]
-        before = text[max(0, match.start() - 10):match.start()]
         negators = _NEGATORS_KO if _is_hangul(term) else _NEGATORS_ZH
-        if any(negator in before for negator in negators):
+        if _negated(text, match.start(), negators):
             weight = -weight * _NEGATION_DAMPING
         total += weight
         hits += 1

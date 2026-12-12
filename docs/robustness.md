@@ -24,21 +24,21 @@ the planted signal.
 
 | Seed | Direction acc. | Majority baseline | Lift | Spearman IC | Price MAPE | Posts |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 | 64.5% | 51.8% | +12.7 | +0.353 | 0.506% | 3,512 |
-| 2 | 60.9% | 52.4% | +8.5 | +0.335 | 0.536% | 3,527 |
-| 3 | 64.2% | 49.6% | +14.6 | +0.425 | 0.485% | 3,488 |
-| 4 | 59.3% | 50.2% | +9.1 | +0.285 | 0.514% | 3,522 |
-| 5 | 65.6% | 52.9% | +12.7 | +0.353 | 0.512% | 3,496 |
-| 11 | 64.7% | 50.0% | +14.7 | +0.333 | 0.506% | 3,510 |
-| 23 | 65.5% | 52.5% | +13.0 | +0.389 | 0.493% | 3,450 |
-| **7 (default)** | **60.2%** | **46.7%** | **+13.5** | **+0.285** | **0.515%** | **3,501** |
+| 1 | 64.5% | 51.8% | +12.7 | +0.351 | 0.505% | 3,512 |
+| 2 | 60.4% | 52.4% | +8.0 | +0.339 | 0.535% | 3,527 |
+| 3 | 64.9% | 49.6% | +15.3 | +0.432 | 0.483% | 3,488 |
+| 4 | 60.4% | 50.2% | +10.2 | +0.279 | 0.515% | 3,522 |
+| 5 | 65.3% | 52.9% | +12.4 | +0.353 | 0.512% | 3,496 |
+| 11 | 65.3% | 50.0% | +15.3 | +0.332 | 0.506% | 3,510 |
+| 23 | 65.5% | 52.5% | +12.9 | +0.393 | 0.493% | 3,450 |
+| **7 (default)** | **60.4%** | **46.7%** | **+13.6** | **+0.289** | **0.514%** | **3,501** |
 
 | Statistic | Range across seeds |
 |---|---|
-| Direction accuracy | 59.3% – 65.6% (mean 63.5%) |
-| Lift over majority baseline | +8.5 – +14.7 points (mean +12.2) |
-| Spearman IC | +0.285 – +0.425 (never negative) |
-| Price MAPE | 0.485% – 0.536% |
+| Direction accuracy | 60.4% – 65.5% (mean 63.7%) |
+| Lift over majority baseline | +8.0 – +15.3 points (mean +12.4) |
+| Spearman IC | +0.279 – +0.432 (never negative) |
+| Price MAPE | 0.483% – 0.535% |
 
 The aggregate evidence of the real pull — `docs/live-metrics.json` and
 `docs/live-manifest.json` — is what those two live files produced; the write-up
@@ -47,8 +47,8 @@ is in [`live-run.md`](live-run.md).
 ## What this does and does not show
 
 **Shows.** The result is not a seed artefact. Every seed clears its own majority
-baseline by at least 8.5 points, the rank correlation is always positive, and the
-price error is stable inside a 5 bp band. The default seed 7 is, if anything, one
+baseline by at least 8 points, the rank correlation is always positive, and the
+price error is stable inside a 6 bp band. The default seed 7 is, if anything, one
 of the weaker runs — which is the honest direction to be wrong in.
 
 **Does not show.** A durable market edge. The fixture plants a weak sentiment →
