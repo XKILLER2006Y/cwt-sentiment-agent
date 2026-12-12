@@ -16,66 +16,211 @@ Naver (`hgservices/naver-stock-discussion-scraper`):
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from ..config import Config
-from ..util import LOG, cache_json, http_json
+from ..util import LOG, cache_json, http_json, latest_cached
 
 KST = timezone(timedelta(hours=9))
+APIFY_API = "https://api.apify.com/v2"
+
+# Actors whose live call failed and whose last cached pull was replayed instead.
+# The pipeline copies this into the manifest so the report can disclose it.
+FALLBACKS: list[str] = []
+
+# Run states. Everything else (READY, RUNNING, ABORTING, TIMING-OUT) is a reason
+# to keep polling rather than to fail.
+_OK_STATES = {"SUCCEEDED"}
+_BAD_STATES = {"FAILED", "ABORTED", "TIMED-OUT"}
 
 
 def _actor_url(actor: str) -> str:
-    return f"https://api.apify.com/v2/acts/{actor.replace('/', '~')}/run-sync-get-dataset-items"
+    """Start-run endpoint. Asynchronous — see `_call_actor` for why."""
+    return f"{APIFY_API}/acts/{actor.replace('/', '~')}/runs"
 
 
-def run_actor(actor: str, run_input: dict[str, Any], token: str, *, cache_dir: Path | None = None) -> list[dict]:
+def run_actor(
+    actor: str,
+    run_input: dict[str, Any],
+    token: str,
+    *,
+    cache_dir: Path | None = None,
+    stream: str = "",
+) -> list[dict]:
+    """Run an actor, or replay its last successful pull if the call fails.
+
+    `stream` disambiguates callers that share one actor but fetch different
+    slices (Telegram is queried once per exchange), so a replay returns the rows
+    from the same stream rather than whichever run happened last.
+    """
     if not token:
         raise RuntimeError("APIFY_TOKEN is not set")
-    if cache_dir is not None:
-        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        key = f"apify:{actor}:{day}:{json.dumps(run_input, sort_keys=True)}"
-        return cache_json(cache_dir, key, lambda: _call_actor(actor, run_input, token))
-    return _call_actor(actor, run_input, token)
+    if cache_dir is None:
+        return _call_actor(actor, run_input, token)
+
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    key = f"apify:{actor}:{stream}:{day}:{json.dumps(run_input, sort_keys=True)}"
+    label = f"apify:{actor}:{stream}" if stream else f"apify:{actor}"
+    try:
+        return cache_json(
+            cache_dir,
+            key,
+            lambda: _call_actor(actor, run_input, token),
+            label=label,
+        )
+    except (RuntimeError, OSError) as exc:
+        # A paid source that is out of credit or drops the connection must not
+        # sink a run whose other sources already succeeded. Replay what that
+        # actor last returned, and record it so the report can say so.
+        replay = latest_cached(cache_dir, label)
+        if replay is None:
+            raise
+        path, rows = replay
+        rows = rows if isinstance(rows, list) else []
+        FALLBACKS.append(f"{actor}{':' + stream if stream else ''} ({len(rows)} rows from {path.name})")
+        LOG.warning(
+            "apify %s failed (%s); replaying %d cached rows instead",
+            actor, exc, len(rows),
+        )
+        return rows
 
 
 def _call_actor(actor: str, run_input: dict[str, Any], token: str) -> list[dict]:
+    """Start an actor run, wait for it, download the dataset.
+
+    Deliberately *not* `run-sync-get-dataset-items`. That endpoint has to hold a
+    single HTTP connection open for the entire run; a 15-keyword Telegram search
+    outlives the plaintext connection, which closes mid-run with "Remote end
+    closed connection without response" and throws away an actor run that was
+    already paid for. Start, poll, then download uses short requests that cannot
+    be truncated that way.
+    """
     LOG.info("apify run %s", actor)
+    run = _start_run(actor, run_input, token)
+
+    if isinstance(run, list):
+        # Some deployments answer the start call with dataset rows directly.
+        return [row for row in run if isinstance(row, dict)]
+    if not run:
+        return []
+
+    dataset_id = str(run.get("defaultDatasetId") or "")
+    status = str(run.get("status") or "")
+    if run.get("id") and status not in _OK_STATES:
+        run = _await_run(str(run["id"]), token, label=actor)
+        dataset_id = str(run.get("defaultDatasetId") or dataset_id)
+
+    if not dataset_id:
+        LOG.warning("apify run for %s produced no dataset", actor)
+        return []
+    return _dataset_items(dataset_id, token)
+
+
+def _start_run(actor: str, run_input: dict[str, Any], token: str) -> dict[str, Any] | list[Any]:
     response = http_json(
         "POST",
         _actor_url(actor),
         headers={"Authorization": f"Bearer {token}"},
         payload=run_input,
-        timeout=300,
-        retries=1,
+        timeout=120,
+        retries=2,
+    )
+    if isinstance(response, list):
+        return response
+    if isinstance(response, dict):
+        if "error" in response:
+            raise RuntimeError(f"apify actor error: {response['error']}")
+        data = response.get("data")
+        if isinstance(data, dict):
+            return data
+        if "id" in response or "defaultDatasetId" in response:
+            return response
+    return {}
+
+
+def _await_run(
+    run_id: str,
+    token: str,
+    *,
+    label: str = "",
+    timeout_s: float = 1800.0,
+    interval_s: float = 5.0,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout_s
+    last = "unknown"
+    while True:
+        response = http_json(
+            "GET",
+            f"{APIFY_API}/actor-runs/{run_id}",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=60,
+            retries=2,
+        )
+        data = response.get("data") if isinstance(response, dict) else None
+        if not isinstance(data, dict):
+            data = response if isinstance(response, dict) else {}
+        last = str(data.get("status") or "") or "unknown"
+        if last in _OK_STATES:
+            return data
+        if last in _BAD_STATES:
+            raise RuntimeError(f"apify run {run_id} for {label} ended {last}")
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"apify run {run_id} for {label} still {last} after {timeout_s:.0f}s")
+        time.sleep(interval_s)
+
+
+def _dataset_items(dataset_id: str, token: str) -> list[dict]:
+    response = http_json(
+        "GET",
+        f"{APIFY_API}/datasets/{dataset_id}/items?clean=true&format=json",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=180,
+        retries=3,
     )
     if isinstance(response, list):
         return [row for row in response if isinstance(row, dict)]
     if isinstance(response, dict) and "error" in response:
-        raise RuntimeError(f"apify actor error: {response['error']}")
+        raise RuntimeError(f"apify dataset error: {response['error']}")
     return []
 
 
 def _keywords_for(config: Config, exchange: str) -> list[str]:
-    """Search terms for LIHKG.
+    """Search terms for LIHKG, ordered by how likely a poster is to type them.
 
-    One actor run with every term: `maxItems` is *per keyword*, so the keyword
-    count is capped per asset and numeric codes are excluded (searching "700"
-    on LIHKG matches noise, not Tencent).
+    LIHKG's `search` mode is a substring match over thread titles, which makes
+    formal company names close to useless: over ten days "騰訊控股" and "Tencent
+    Holdings" match nothing, while "港股" and "巴巴" match freely. So the query is
+    a broad HK market vocabulary — which is what people actually post — plus the
+    short local-language forms of each ticker. Attribution is unaffected, because
+    the alias index scans the whole post body, not the search terms.
+
+    Numeric-only terms are dropped: "700" matches "7000客戶" and "700呎", not
+    Tencent. `maxItems` is per keyword, so the per-asset count is capped.
     """
     source = config.sources.get("apify", {}).get("lihkg", {})
     limit = int(source.get("maxKeywordsPerAsset", 3))
     keywords: list[str] = []
     seen: set[str] = set()
 
+    for term in source.get("marketKeywords") or []:
+        term = str(term).strip()
+        if len(term) < 2 or term.isdigit() or term.casefold() in seen:
+            continue
+        seen.add(term.casefold())
+        keywords.append(term)
+
     for asset in config.assets_for(exchange):
-        ordered = [asset.name]
-        ordered += [alias for alias in asset.aliases if alias and not alias.isascii()]
-        ordered += [alias for alias in asset.aliases if alias and alias.isascii()]
+        aliases = [alias.strip() for alias in asset.aliases if alias and alias.strip()]
+        local = sorted((a for a in aliases if not a.isascii()), key=lambda a: (len(a), a))
+        latin = [a for a in aliases if a.isascii()]
+        ordered = local + [asset.name] + latin
+
         picked: list[str] = []
         for term in ordered:
-            term = term.strip()
+            term = term.strip() if isinstance(term, str) else ""
             if len(term) < 2 or term.isdigit():
                 continue
             key = term.casefold()

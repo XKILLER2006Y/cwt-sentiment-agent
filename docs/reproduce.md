@@ -135,27 +135,35 @@ Use `--out` to write elsewhere, `--days` to change the lookback.
 
 ---
 
-## 5. Expected cost
+## 5. What the pull actually costs
 
-| Item | Cap | Unit price | Worst case |
-|---|---|---|---|
-| LIHKG | ≤15 keywords × 40 threads = 600 threads | ~$0.002/thread | ~$1.20 |
-| Naver | 5 stocks × 250 posts = 1 250 posts | per-result pricing on the actor page | ~$1–2 |
-| Telegram keyword | 2 exchanges × 15 keywords × 30 results = 900 | from $2.50/1 000 | ~$2.25 |
-| Exa | 10 searches × 5 results | per search + content | ~$0.05–0.10 |
-| Yahoo | 10 requests | free | $0 |
+Measured from the Apify run history on 2026-12-12, not estimated:
 
-Total worst case is a handful of dollars. Lower `maxResultsPerKeyword`,
-`maxItems` or the keyword counts in `config/sources.json` to spend less. Every
-social actor is called once per exchange in a single synchronous request, so the
-Apify 300-second limit is the binding constraint on how much can be pulled at once.
+| Actor | Pull | Measured |
+|---|---|---:|
+| Naver | 5 stocks × 250 posts | **$3.15** ($0.0025/post) |
+| Telegram | 2 exchanges × 15 keywords × 30 | **$1.37** |
+| LIHKG | 15 keywords × 40 threads | **$0.56** |
+| Exa | 10 searches × 5 results | free tier |
+| Yahoo | 10 requests | $0 |
+| | | **$5.08** |
+
+Three things the first live pull taught the configuration:
+
+1. **A failed run is not free.** An aborted LIHKG run still billed $0.42.
+2. **Naver is the expensive one**, not Telegram. 5 × 250 posts was 62% of a free
+   month.
+3. **A free Apify account is $5/month.** The shipped defaults therefore pull
+   Naver 100/stock, LIHKG 25/keyword and Telegram 10/keyword, targeting roughly
+   $1.20 for a complete run. Raise any of them in `config/sources.json` and the
+   cost rises linearly with returned rows.
 
 ---
 
 ## 6. What a reviewer should check first
 
 ```bash
-python run.py selftest    # 82 tests, <1 s
+python run.py selftest    # 95 tests, <1 s
 python run.py demo        # deterministic offline run, no keys
 python run.py verify      # watermark + sha256 of the generated report
 ```

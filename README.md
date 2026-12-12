@@ -42,7 +42,7 @@ Python 3.10+. No third-party packages — the whole pipeline is stdlib.
 python run.py doctor      # config, tokens, actors, output dir
 python run.py demo        # offline synthetic run, no API keys
 python run.py verify      # report watermark + sha256 sidecar
-python run.py selftest    # 82 unit tests
+python run.py selftest    # 95 tests
 python tools/package.py   # rebuild the release zip
 ```
 
@@ -181,18 +181,26 @@ copies drifting apart. Print forces the light palette.
 
 Demo mode is free. A live run makes:
 
-- 1 LIHKG search run: at most 3 keywords per HKEX asset (15 terms), 40 threads
-  per keyword. The actor bills about $0.002 per thread, so roughly $1.20 at the cap.
-- 1 Naver run: 5 stocks x 250 posts, capped by `dateFrom`.
-- 2 Telegram keyword runs (one per exchange), 15 keywords each at 30 results per
+- 1 LIHKG search run: a broad HK market vocabulary plus short local forms, 25
+  threads per keyword.
+- 1 Naver run: 5 stocks x 100 posts, capped by `dateFrom`.
+- 2 Telegram keyword runs (one per exchange), 15 keywords each at 10 results per
   keyword, billed per returned result.
 - 10 Exa searches, 5 news results each, with extracted text.
 - 10 Yahoo chart requests, unauthenticated and free.
 
-A few dollars at the caps. Both social pulls are single synchronous requests, so
-the 300-second Apify limit is the binding constraint; lower `maxItems` /
-`maxResultsPerKeyword` before adding more keywords. Caching means one paid pull
-per day per configuration.
+Measured on the first full pull: Naver $3.15, Telegram $1.37, LIHKG $0.56 — $5.08
+total, which is an entire free Apify month. The shipped defaults are sized for
+about **$1.20** per run instead. A failed or aborted actor run is still billed, so
+`sources.json` is deliberately conservative; raise the caps once you know your
+budget.
+
+If a paid source fails mid-run (out of credit, connection dropped), the pipeline
+replays that source's last successful pull and records it under
+`replayed_from_cache` in the manifest rather than aborting a run whose other
+sources succeeded.
+
+Caching means one paid pull per day per configuration.
 
 ---
 
@@ -210,6 +218,13 @@ per day per configuration.
   modelled. Signals are research output, not investment advice.
 - The demo fixture deliberately contains a planted signal; its accuracy and
   return figures prove the machinery, not a market edge.
+- **The live run finds no edge on a ten-day window**: 50.2% direction accuracy
+  against a 52.3% majority baseline, IC −0.063. The demo reaches 60% because the
+  fixture plants a signal; the market did not cooperate. Two structural reasons
+  are measured in [`docs/live-run.md`](docs/live-run.md): LIHKG's search matches
+  thread titles only, so it yields almost nothing per ticker, and the Naver stock
+  board is mostly politics and spam rather than sentiment about the stock.
+  Both are disclosed in the report itself rather than hidden.
 
 ---
 
@@ -218,10 +233,11 @@ per day per configuration.
 ```
 config/            assets.json, sources.json
 docs/              research.md (contracts, leakage), reproduce.md (actor IDs, inputs,
-                   cost), robustness.md (seed sweep), preview/ (rendered report)
+                   cost), robustness.md (seed sweep), live-run.md (the real pull,
+                   what it cost and why it found no edge), preview/ (rendered report)
 src/hengagent/     pipeline, ingest, normalize, sentiment, technical, features,
                    validation, model, charts, report, report_assets, cli
-tests/             82 deterministic unit + integration tests
+tests/             95 deterministic unit + integration tests
 run.py             zero-install entrypoint
 out/               generated artifacts
 ```

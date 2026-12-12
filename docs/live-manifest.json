@@ -1,0 +1,79 @@
+{
+  "project": "CWT HengSeng Sentiment Agent",
+  "version": "1.1.0",
+  "author": {
+    "name": "Samar Rai",
+    "email": "samarrai2612@gmail.com"
+  },
+  "mode": "live",
+  "generated_at": "2026-12-12T09:38:46.209529Z",
+  "seed": 7,
+  "days": 10,
+  "bar_minutes": 60,
+  "window": "2026-11-30 00:00 → 2026-12-11 07:30 UTC",
+  "assets": [
+    "0700.HK",
+    "9988.HK",
+    "3690.HK",
+    "1810.HK",
+    "1299.HK",
+    "005930.KS",
+    "000660.KS",
+    "035420.KS",
+    "035720.KS",
+    "373220.KS"
+  ],
+  "counts": {
+    "posts": 1535,
+    "news": 50,
+    "bars": 655,
+    "feature_rows": 655,
+    "splits": 120,
+    "predictions": 600
+  },
+  "sources": {
+    "social_per_exchange": {
+      "HKEX": [
+        "lihkg",
+        "telegram"
+      ],
+      "KRX": [
+        "naver",
+        "telegram"
+      ]
+    },
+    "social": [
+      "apify:lihkg",
+      "apify:naver",
+      "apify:telegram"
+    ],
+    "news": [
+      "exa"
+    ],
+    "prices": [
+      "yahoo"
+    ],
+    "actors": {
+      "lihkg": "claude_code_reviewer/lihkg-scraper",
+      "naver": "hgservices/naver-stock-discussion-scraper",
+      "telegram": "lofomachines/telegram-keyword-search-scraper"
+    }
+  },
+  "validation": {
+    "min_train": 40,
+    "embargo_bars": 1,
+    "bar_minutes": 60
+  },
+  "price_error": {
+    "n": 600,
+    "mae_price": 2375.099036,
+    "rmse_price": 9092.149413,
+    "mape": 0.7688
+  },
+  "replayed_from_cache": [
+    "claude_code_reviewer/lihkg-scraper (6 rows from d0435b970272894a59664a4377d4fdfaed606bfa14e39aec2d9a78e4a802de00.json)",
+    "hgservices/naver-stock-discussion-scraper (1250 rows from dc26c8cbd5cbde0cb8dd8f1fe1f1a3aa2cce3861687f8e0b15a7235ea5eaaafe.json)",
+    "lofomachines/telegram-keyword-search-scraper:HKEX (176 rows from ee32526dd89d20f0f16f8a7e7ca730790de849951b7173270ae0640c026c6de1.json)",
+    "lofomachines/telegram-keyword-search-scraper:KRX (14 rows from a7a2eedc7b920ebefbc04093eac7ee1b41b7622c409c9eec8c024b5cbfb7b708.json)"
+  ]
+}

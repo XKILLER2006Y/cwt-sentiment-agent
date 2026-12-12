@@ -36,8 +36,12 @@ class TestActorUrl(unittest.TestCase):
     def test_slash_is_escaped_for_the_api(self):
         self.assertEqual(
             apify._actor_url("claude_code_reviewer/lihkg-scraper"),
-            "https://api.apify.com/v2/acts/claude_code_reviewer~lihkg-scraper/run-sync-get-dataset-items",
+            "https://api.apify.com/v2/acts/claude_code_reviewer~lihkg-scraper/runs",
         )
+
+    def test_the_sync_endpoint_is_not_used(self):
+        """The sync endpoint holds one connection open and drops long runs."""
+        self.assertNotIn("run-sync", apify._actor_url("a/b"))
 
 
 class TestRunActor(unittest.TestCase):
@@ -73,10 +77,10 @@ class TestRunActor(unittest.TestCase):
             apify.run_actor("a/b", {"keywords": ["x"]}, "secret-token")
 
         self.assertEqual(captured["method"], "POST")
-        self.assertTrue(captured["url"].endswith("/run-sync-get-dataset-items"))
+        self.assertTrue(captured["url"].endswith("/runs"))
         self.assertEqual(captured["headers"]["Authorization"], "Bearer secret-token")
         self.assertEqual(captured["payload"], {"keywords": ["x"]})
-        self.assertGreaterEqual(captured["timeout"], 120)
+        self.assertGreaterEqual(captured["timeout"], 60)
 
     def test_second_call_same_day_uses_the_cache(self):
         calls = []
@@ -92,6 +96,130 @@ class TestRunActor(unittest.TestCase):
 
         self.assertEqual(len(calls), 1, "cache miss on an identical request")
         self.assertEqual(first, second)
+
+
+class TestAsyncRunSequence(unittest.TestCase):
+    """A long actor run must be started, polled and then downloaded.
+
+    Regression guard: the pipeline used the synchronous endpoint, which holds a
+    single HTTP connection open for the whole run. The Telegram search outlives
+    it and the socket is closed mid-run, losing an actor run that was paid for.
+    """
+
+    def _sequence(self, responses):
+        calls = []
+
+        def fake(method, url, **kwargs):
+            calls.append((method, url, kwargs))
+            return responses.pop(0)
+
+        with mock.patch.object(apify, "http_json", side_effect=fake):
+            with mock.patch.object(apify.time, "sleep", lambda _s: None):
+                rows = apify.run_actor("a/b", {"k": 1}, "tok")
+        return calls, rows
+
+    def test_start_then_poll_then_download(self):
+        calls, rows = self._sequence(
+            [
+                {"data": {"id": "run1", "status": "READY", "defaultDatasetId": "ds1"}},
+                {"data": {"id": "run1", "status": "RUNNING", "defaultDatasetId": "ds1"}},
+                {"data": {"id": "run1", "status": "SUCCEEDED", "defaultDatasetId": "ds1"}},
+                [{"text": "hello"}, "junk"],
+            ]
+        )
+
+        self.assertEqual([c[0] for c in calls], ["POST", "GET", "GET", "GET"])
+        self.assertTrue(calls[0][1].endswith("/runs"))
+        self.assertIn("/actor-runs/run1", calls[1][1])
+        self.assertIn("/datasets/ds1/items", calls[3][1])
+        self.assertIn("format=json", calls[3][1])
+        self.assertEqual(rows, [{"text": "hello"}])
+
+    def test_a_failed_run_raises_instead_of_looking_empty(self):
+        with self.assertRaises(RuntimeError):
+            self._sequence(
+                [
+                    {"data": {"id": "run1", "status": "READY", "defaultDatasetId": "ds1"}},
+                    {"data": {"id": "run1", "status": "FAILED", "defaultDatasetId": "ds1"}},
+                ]
+            )
+
+    def test_an_immediately_finished_run_skips_polling(self):
+        calls, rows = self._sequence(
+            [
+                {"data": {"id": "run1", "status": "SUCCEEDED", "defaultDatasetId": "ds1"}},
+                [{"text": "done"}],
+            ]
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(rows, [{"text": "done"}])
+
+    def test_a_run_without_a_dataset_is_empty(self):
+        _, rows = self._sequence([{"data": {"id": "run1", "status": "SUCCEEDED"}}])
+        self.assertEqual(rows, [])
+
+
+class TestCacheReplay(unittest.TestCase):
+    """A paid source that fails must replay its last pull, visibly."""
+
+    def setUp(self):
+        apify.FALLBACKS.clear()
+
+    def tearDown(self):
+        apify.FALLBACKS.clear()
+
+    def test_failed_run_replays_the_last_good_pull(self):
+        live = [{"text": "fresh"}]
+        run = {"data": {"id": "r", "status": "SUCCEEDED", "defaultDatasetId": "d"}}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch.object(apify, "http_json", side_effect=[run, live]):
+                first = apify.run_actor("a/b", {"k": 1}, "t", cache_dir=cache, stream="HKEX")
+            self.assertEqual(first, live)
+
+            def boom(*args, **kwargs):
+                raise RuntimeError('HTTP 403 :: {"error":{"type":"platform-feature-disabled"}}')
+
+            with mock.patch.object(apify, "http_json", side_effect=boom):
+                second = apify.run_actor("a/b", {"k": 2}, "t", cache_dir=cache, stream="HKEX")
+
+        self.assertEqual(second, live)
+        self.assertTrue(apify.FALLBACKS, "a replay must be recorded")
+        self.assertIn("a/b:HKEX", apify.FALLBACKS[0])
+
+    def test_a_different_stream_does_not_replay_another_streams_rows(self):
+        run = {"data": {"id": "r", "status": "SUCCEEDED", "defaultDatasetId": "d"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch.object(apify, "http_json", side_effect=[run, [{"text": "hkex"}]]):
+                apify.run_actor("a/b", {"k": 1}, "t", cache_dir=cache, stream="HKEX")
+
+            with mock.patch.object(apify, "http_json", side_effect=RuntimeError("403")):
+                with self.assertRaises(RuntimeError):
+                    apify.run_actor("a/b", {"k": 1}, "t", cache_dir=cache, stream="KRX")
+
+    def test_nothing_cached_still_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(apify, "http_json", side_effect=RuntimeError("403")):
+                with self.assertRaises(RuntimeError):
+                    apify.run_actor("a/b", {}, "t", cache_dir=Path(tmp))
+        self.assertEqual(apify.FALLBACKS, [])
+
+    def test_latest_cached_prefers_the_newest_entry(self):
+        from hengagent.util import latest_cached
+
+        run = {"data": {"id": "r", "status": "SUCCEEDED", "defaultDatasetId": "d"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            with mock.patch.object(apify, "http_json", side_effect=[run, [{"n": 1}]]):
+                apify.run_actor("a/b", {"k": 1}, "t", cache_dir=cache)
+            with mock.patch.object(apify, "http_json", side_effect=[run, [{"n": 2}]]):
+                apify.run_actor("a/b", {"k": 2}, "t", cache_dir=cache)
+
+            path, rows = latest_cached(cache, "apify:a/b")
+            self.assertTrue(path.is_file())
+            self.assertEqual(rows, [{"n": 2}])
 
 
 class TestLihkgInput(unittest.TestCase):
@@ -132,7 +260,25 @@ class TestLihkgInput(unittest.TestCase):
     def test_keyword_budget_respected(self):
         captured = self._run()
         cap = int(self.config.sources["apify"]["lihkg"].get("maxKeywordsPerAsset", 3))
-        self.assertLessEqual(len(captured["payload"]["keywords"]), cap * 5)
+        market = self.config.sources["apify"]["lihkg"].get("marketKeywords") or []
+        self.assertLessEqual(len(captured["payload"]["keywords"]), cap * 5 + len(market))
+
+    def test_market_vocabulary_is_searched(self):
+        """LIHKG's search is a title substring match; formal names return nothing."""
+        captured = self._run()
+        keywords = captured["payload"]["keywords"]
+        market = self.config.sources["apify"]["lihkg"].get("marketKeywords") or []
+        self.assertTrue(market, "no market vocabulary configured")
+        for term in market:
+            self.assertIn(term, keywords)
+
+    def test_numeric_terms_are_never_searched(self):
+        captured = self._run()
+        for term in captured["payload"]["keywords"]:
+            self.assertFalse(
+                str(term).replace(".", "").isdigit(),
+                f"{term!r} would match prices and addresses, not the ticker",
+            )
 
     def test_actor_and_mode_come_from_config(self):
         captured = self._run()
@@ -190,7 +336,8 @@ class TestExaInput(unittest.TestCase):
 
         payload = kwargs["payload"]
         self.assertEqual(payload["category"], "news")
-        self.assertEqual(payload["type"], "auto")
+        self.assertEqual(payload["type"], config.sources["exa"].get("type", "fast"))
+        self.assertNotEqual(payload["type"], "auto", "'auto' can resolve to a minute-long deep search")
         self.assertGreaterEqual(int(payload["numResults"]), 1)
         self.assertIn("maxCharacters", payload["contents"]["text"])
 
@@ -212,6 +359,30 @@ class TestExaInput(unittest.TestCase):
             query = kwargs["payload"]["query"]
             self.assertIn(asset.symbol, query)
             self.assertIn(asset.name, query)
+
+    def test_one_flaky_asset_does_not_sink_the_run(self):
+        """Ten sequential searches: a single dropped connection must not lose the nine."""
+        config = load_config(ROOT)
+        calls = []
+
+        def fake(method, url, **kwargs):
+            calls.append(kwargs["payload"]["query"])
+            if len(calls) == 2:
+                raise RuntimeError("network failure :: Remote end closed connection")
+            return {"results": [{"title": "t", "url": "u"}]}
+
+        with mock.patch.object(exa, "http_json", side_effect=fake):
+            rows = exa.fetch_news(config, "k", days=5)
+
+        self.assertEqual(len(calls), len(config.assets))
+        self.assertEqual(len(rows), len(config.assets) - 1)
+        self.assertTrue(all("_asset_hint" in row for row in rows))
+
+    def test_every_asset_failing_is_loud(self):
+        config = load_config(ROOT)
+        with mock.patch.object(exa, "http_json", side_effect=RuntimeError("down")):
+            with self.assertRaises(RuntimeError):
+                exa.fetch_news(config, "k", days=5)
 
 
 class TestEnvFile(unittest.TestCase):

@@ -73,6 +73,9 @@ def _live_bundle(
     key = env("EXA_API_KEY")
     cache = out_dir / "cache"
 
+    apify.FALLBACKS.clear()
+    exa.EXA_FALLBACKS.clear()
+
     lihkg_raw: list[dict] = []
     naver_raw: list[dict] = []
     telegram_raw: list[dict] = []
@@ -431,6 +434,12 @@ def run_pipeline(
         "validation": {"min_train": min_train, "embargo_bars": embargo, "bar_minutes": config.bar_minutes},
         "price_error": price_metrics,
     }
+
+    # Actors that failed live and were served from the last successful pull.
+    # Recorded rather than hidden: a replayed source is not a fresh source.
+    replayed = list(apify.FALLBACKS) + list(exa.EXA_FALLBACKS)
+    if replayed:
+        manifest["replayed_from_cache"] = replayed
     manifest_path = write_json(target / "manifest.json", manifest)
 
     return RunResult(

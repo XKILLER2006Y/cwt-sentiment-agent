@@ -49,7 +49,18 @@ Search mode input:
 ```
 
 - `maxItems` is **per keyword**, not per run.
-- `dateFrom` accepts relative (`3d`, `12h`, `2w`) or absolute (`MM/DD/YY`).
+- `dateFrom` accepts a relative span (`10d`, `12h`, `2w`). Verified live: `10d`
+  works; an ISO date (`2026-12-02`) is rejected with HTTP 400, and omitting it is
+  also rejected. The schema does not say this — the error message does.
+- **Search is a substring match over thread titles, and this is the important
+  one.** Verified live over ten days: `騰訊控股` and `Tencent Holdings` match
+  nothing at all, `友邦` matches nothing, while `港股` and `股票` match freely and
+  slang such as `巴巴` / `阿里` matches. Company legal names are close to useless
+  as LIHKG search terms, which is why `config/sources.json → apify.lihkg.marketKeywords`
+  holds a broad HK market vocabulary and the per-asset terms are short local
+  forms. Attribution is unaffected: the alias index scans the whole post body, so
+  a post found by `港股` is still attributed to whichever ticker it names.
+- Numeric terms are excluded (`700` matches `7000客戶` and `700呎`).
 - Search returns `ThreadRow` records, not replies. Fields used:
   `thread_id`, `title`, `content`, `own_text`, `author`, `reply_count`,
   `like_count`, `dislike_count`, `created_at`, `thread_url`.
@@ -76,6 +87,12 @@ Search mode input:
   `dislikes`, `url`.
 - The pipeline attributes a post by `stockCode` first, alias matching second.
 - Naver exposes no follower count; engagement is views/likes/dislikes.
+- **The board is not reliably about the stock.** Measured on the live pull: of
+  1,250 posts across the five KRX codes, only 28% contained any finance term the
+  lexicon knows, and a large share of the rest is politics, personal argument and
+  spam ("아직도 독재 하고 있지만…" is a real row from 005930.KS). Post count is not
+  information; this is the main reason the live KRX leg shows no directional
+  edge.
 
 ### Telegram — `lofomachines/telegram-keyword-search-scraper` (primary)
 
@@ -92,6 +109,13 @@ Search mode input:
 
 - Discovers public channels and returns posts whose text matches a keyword;
   every row carries `matched_keywords`.
+- `maxResultsPerKeyword` has a hard **minimum of 10** (the schema says so; the
+  API rejects 3 with `must be >= 10`).
+- **`languageCode` is not a hard text filter, and the right value differs by
+  market.** Verified live: a Cantonese query (`騰訊`) returns real Cantonese
+  finance posts under `en` and returns **zero** under `zh`; a Korean query
+  (`삼성전자`) returns Korean posts under `ko`. So `config/sources.json` uses `en`
+  for HKEX and `ko` for KRX. Setting both to `en` silently starved the Korean leg.
 - Output used: `text`, `date`, `source_name`, `source_url`, `view_count`,
   `reactions` (dict of emoji → count), `channel_info` (description and
   subscriber count), `matched_keywords`.

@@ -108,15 +108,32 @@ footer b{color:var(--ink)}
   <div class="facts">
     <div class="fact"><div class="k">Exchanges</div><div class="v">2</div><div class="n">HKEX + KRX, five assets each</div></div>
     <div class="fact"><div class="k">Social sources</div><div class="v">2 / exchange</div><div class="n">LIHKG + Telegram · Naver + Telegram</div></div>
-    <div class="fact"><div class="k">Out-of-sample</div><div class="v">550</div><div class="n">55 walk-forward splits, 1-bar embargo</div></div>
-    <div class="fact"><div class="k">Direction</div><div class="v">60.2%</div><div class="n">vs 46.7% majority baseline</div></div>
+    <div class="fact"><div class="k">Live posts</div><div class="v">1,535</div><div class="n">real Apify pull, 50 Exa news docs</div></div>
+    <div class="fact"><div class="k">Live result</div><div class="v">50.2%</div><div class="n">vs 52.3% baseline — no edge, reported</div></div>
+  </div>
+
+  <h2>What the live run found</h2>
+  <div class="card">
+    <p class="note" style="margin-top:0">The pipeline was run against real LIHKG, Naver,
+    Telegram and Exa data over ten days: 1,535 posts, 50 news documents, 120 walk-forward
+    splits, 600 out-of-sample predictions. Direction accuracy <b>50.2%</b> against a
+    <b>52.3%</b> majority baseline, Spearman IC −0.063. No edge — and that is in the
+    report rather than edited out. The demo below reaches 60% only because its offline
+    fixture plants a signal to prove the machinery recovers one without leakage.</p>
+    <p class="note">The live run also exposed four real defects, all since fixed:
+    LIHKG's search matches thread titles only (company names return nothing); the Naver
+    stock board is mostly politics rather than sentiment about the stock; Telegram's
+    <code>languageCode</code> starves Korean queries unless set to <code>ko</code>; and the
+    synchronous Apify endpoint drops long actor runs mid-flight, discarding a paid run.
+    <a href="https://github.com/XKILLER2006Y/cwt-sentiment-agent/blob/main/docs/live-run.md">Full write-up</a> ·
+    <a href="https://github.com/XKILLER2006Y/cwt-sentiment-agent/blob/main/docs/reproduce.md">Measured cost</a></p>
   </div>
 
   <h2>Reproduce in 30 seconds, no keys</h2>
   <div class="card">
     <pre><code>git clone https://github.com/XKILLER2006Y/cwt-sentiment-agent
 cd cwt-sentiment-agent
-python run.py selftest     # 63 tests, under a second
+python run.py selftest     # 95 tests, under a second
 python run.py demo         # offline run, writes out/report.html
 python run.py verify       # watermark + sha256 of the report</code></pre>
     <p class="note"><b>No Apify or Exa credentials?</b> <code>python run.py run</code> still pulls real
@@ -131,6 +148,10 @@ python run.py verify       # watermark + sha256 of the report</code></pre>
     sentiment, direction, position with entry/stop/target, support and resistance, and the predicted
     n+1 price per ticker · the out-of-sample check with bootstrap confidence intervals and baselines ·
     and the posts behind every sentiment number.</p>
+    <p class="note">The report linked above is the <b>offline demo</b> — synthetic, so it can be
+    published without republishing third-party posts and their author handles. The live report is
+    generated locally by <code>python run.py run</code>; its metrics and manifest are committed in
+    the repository, and the interpretation is in the live-run write-up.</p>
   </div>
 
   <footer>

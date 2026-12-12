@@ -40,6 +40,10 @@ the planted signal.
 | Spearman IC | +0.285 – +0.425 (never negative) |
 | Price MAPE | 0.485% – 0.536% |
 
+The aggregate evidence of the real pull — `docs/live-metrics.json` and
+`docs/live-manifest.json` — is what those two live files produced; the write-up
+is in [`live-run.md`](live-run.md).
+
 ## What this does and does not show
 
 **Shows.** The result is not a seed artefact. Every seed clears its own majority

@@ -1,0 +1,153 @@
+{
+  "n": 600,
+  "splits": 120,
+  "features": [
+    "sent_mean",
+    "sent_eng",
+    "sent_disp",
+    "log_mentions",
+    "mention_vel",
+    "log_reach",
+    "news_sent",
+    "divergence",
+    "ret_1",
+    "ret_3",
+    "vol_5",
+    "volume_z",
+    "has_news",
+    "rsi_14",
+    "atr_norm",
+    "dist_support",
+    "dist_resist",
+    "n_sources"
+  ],
+  "methods": {
+    "ridge": {
+      "n": 600,
+      "accuracy": 0.4833,
+      "balanced_accuracy": 0.5009,
+      "ci_low": 0.4433,
+      "ci_high": 0.5267,
+      "mae": 0.007668,
+      "ic": -0.0631
+    },
+    "logistic": {
+      "n": 600,
+      "accuracy": 0.5017,
+      "balanced_accuracy": 0.4961,
+      "ci_low": 0.4633,
+      "ci_high": 0.54
+    },
+    "majority": {
+      "n": 600,
+      "accuracy": 0.5233,
+      "balanced_accuracy": 0.5017,
+      "ci_low": 0.4817,
+      "ci_high": 0.5617
+    },
+    "momentum": {
+      "n": 600,
+      "accuracy": 0.5,
+      "balanced_accuracy": 0.4914,
+      "ci_low": 0.4633,
+      "ci_high": 0.5417
+    },
+    "always_long": {
+      "n": 600,
+      "accuracy": 0.4317,
+      "balanced_accuracy": 0.5,
+      "ci_low": 0.3917,
+      "ci_high": 0.4683
+    }
+  },
+  "importance": [
+    {
+      "feature": "vol_5",
+      "weight": -0.00204
+    },
+    {
+      "feature": "sent_eng",
+      "weight": 0.00105
+    },
+    {
+      "feature": "n_sources",
+      "weight": 0.00094
+    },
+    {
+      "feature": "sent_mean",
+      "weight": -0.00089
+    },
+    {
+      "feature": "dist_support",
+      "weight": 0.00083
+    },
+    {
+      "feature": "volume_z",
+      "weight": -0.00079
+    },
+    {
+      "feature": "atr_norm",
+      "weight": 0.00059
+    },
+    {
+      "feature": "has_news",
+      "weight": 0.00056
+    },
+    {
+      "feature": "rsi_14",
+      "weight": -0.00048
+    },
+    {
+      "feature": "mention_vel",
+      "weight": -0.00028
+    },
+    {
+      "feature": "sent_disp",
+      "weight": -0.00023
+    },
+    {
+      "feature": "log_mentions",
+      "weight": -0.00019
+    },
+    {
+      "feature": "news_sent",
+      "weight": 0.00019
+    },
+    {
+      "feature": "log_reach",
+      "weight": 0.00011
+    },
+    {
+      "feature": "dist_resist",
+      "weight": 0.0001
+    },
+    {
+      "feature": "ret_3",
+      "weight": -7e-05
+    },
+    {
+      "feature": "divergence",
+      "weight": 4e-05
+    },
+    {
+      "feature": "ret_1",
+      "weight": -4e-05
+    }
+  ],
+  "price": {
+    "n": 600,
+    "mae_price": 2375.099036,
+    "rmse_price": 9092.149413,
+    "mape": 0.7688
+  },
+  "sources": {
+    "HKEX": [
+      "lihkg",
+      "telegram"
+    ],
+    "KRX": [
+      "naver",
+      "telegram"
+    ]
+  }
+}

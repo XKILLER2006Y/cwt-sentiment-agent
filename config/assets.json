@@ -5,90 +5,214 @@
       "name": "Tencent Holdings",
       "exchange": "HKEX",
       "sector": "Technology",
-      "aliases": ["tencent", "騰訊控股", "騰訊", "腾讯", "00700", "0700", "700"],
-      "cashtags": ["0700", "700"],
-      "telegramKeywords": ["Tencent", "騰訊", "0700.HK"]
+      "aliases": [
+        "tencent",
+        "騰訊控股",
+        "騰訊",
+        "腾讯",
+        "00700",
+        "0700",
+        "700",
+        "企鵝"
+      ],
+      "cashtags": [
+        "0700",
+        "700"
+      ],
+      "telegramKeywords": [
+        "Tencent",
+        "騰訊",
+        "0700.HK"
+      ]
     },
     {
       "symbol": "9988.HK",
       "name": "Alibaba Group",
       "exchange": "HKEX",
       "sector": "Consumer / Tech",
-      "aliases": ["alibaba", "baba", "阿里巴巴", "09988", "9988"],
-      "cashtags": ["9988", "BABA"],
-      "telegramKeywords": ["Alibaba", "阿里巴巴", "9988.HK"]
+      "aliases": [
+        "alibaba",
+        "baba",
+        "阿里巴巴",
+        "09988",
+        "9988",
+        "阿里",
+        "巴巴"
+      ],
+      "cashtags": [
+        "9988",
+        "BABA"
+      ],
+      "telegramKeywords": [
+        "Alibaba",
+        "阿里巴巴",
+        "9988.HK"
+      ]
     },
     {
       "symbol": "3690.HK",
       "name": "Meituan",
       "exchange": "HKEX",
       "sector": "Consumer / Tech",
-      "aliases": ["meituan", "美團", "美团", "03690", "3690"],
-      "cashtags": ["3690"],
-      "telegramKeywords": ["Meituan", "美團", "3690.HK"]
+      "aliases": [
+        "meituan",
+        "美團",
+        "美团",
+        "03690",
+        "3690"
+      ],
+      "cashtags": [
+        "3690"
+      ],
+      "telegramKeywords": [
+        "Meituan",
+        "美團",
+        "3690.HK"
+      ]
     },
     {
       "symbol": "1810.HK",
       "name": "Xiaomi",
       "exchange": "HKEX",
       "sector": "Hardware",
-      "aliases": ["xiaomi", "小米集團", "小米集团", "小米", "01810", "1810"],
-      "cashtags": ["1810"],
-      "telegramKeywords": ["Xiaomi", "小米", "1810.HK"]
+      "aliases": [
+        "xiaomi",
+        "小米集團",
+        "小米集团",
+        "小米",
+        "01810",
+        "1810"
+      ],
+      "cashtags": [
+        "1810"
+      ],
+      "telegramKeywords": [
+        "Xiaomi",
+        "小米",
+        "1810.HK"
+      ]
     },
     {
       "symbol": "1299.HK",
       "name": "AIA Group",
       "exchange": "HKEX",
       "sector": "Financials / Insurance",
-      "aliases": ["aia", "友邦保險", "友邦保险", "友邦", "01299", "1299"],
-      "cashtags": ["1299"],
-      "telegramKeywords": ["AIA Group", "友邦", "1299.HK"]
+      "aliases": [
+        "aia",
+        "友邦保險",
+        "友邦保险",
+        "友邦",
+        "01299",
+        "1299"
+      ],
+      "cashtags": [
+        "1299"
+      ],
+      "telegramKeywords": [
+        "AIA Group",
+        "友邦",
+        "1299.HK"
+      ]
     },
     {
       "symbol": "005930.KS",
       "name": "Samsung Electronics",
       "exchange": "KRX",
       "sector": "Semiconductors",
-      "aliases": ["samsung electronics", "samsung", "삼성전자", "삼성", "005930"],
-      "cashtags": ["005930"],
-      "telegramKeywords": ["Samsung Electronics", "삼성전자", "005930"]
+      "aliases": [
+        "samsung electronics",
+        "samsung",
+        "삼성전자",
+        "삼성",
+        "005930"
+      ],
+      "cashtags": [
+        "005930"
+      ],
+      "telegramKeywords": [
+        "Samsung Electronics",
+        "삼성전자",
+        "005930"
+      ]
     },
     {
       "symbol": "000660.KS",
       "name": "SK Hynix",
       "exchange": "KRX",
       "sector": "Semiconductors",
-      "aliases": ["sk hynix", "hynix", "sk하이닉스", "하이닉스", "000660"],
-      "cashtags": ["000660"],
-      "telegramKeywords": ["SK Hynix", "SK하이닉스", "000660"]
+      "aliases": [
+        "sk hynix",
+        "hynix",
+        "sk하이닉스",
+        "하이닉스",
+        "000660"
+      ],
+      "cashtags": [
+        "000660"
+      ],
+      "telegramKeywords": [
+        "SK Hynix",
+        "SK하이닉스",
+        "000660"
+      ]
     },
     {
       "symbol": "035420.KS",
       "name": "NAVER",
       "exchange": "KRX",
       "sector": "Internet",
-      "aliases": ["naver", "네이버", "035420"],
-      "cashtags": ["035420"],
-      "telegramKeywords": ["NAVER", "네이버", "035420"]
+      "aliases": [
+        "naver",
+        "네이버",
+        "035420"
+      ],
+      "cashtags": [
+        "035420"
+      ],
+      "telegramKeywords": [
+        "NAVER",
+        "네이버",
+        "035420"
+      ]
     },
     {
       "symbol": "035720.KS",
       "name": "Kakao",
       "exchange": "KRX",
       "sector": "Internet",
-      "aliases": ["kakao", "카카오", "035720"],
-      "cashtags": ["035720"],
-      "telegramKeywords": ["Kakao", "카카오", "035720"]
+      "aliases": [
+        "kakao",
+        "카카오",
+        "035720"
+      ],
+      "cashtags": [
+        "035720"
+      ],
+      "telegramKeywords": [
+        "Kakao",
+        "카카오",
+        "035720"
+      ]
     },
     {
       "symbol": "373220.KS",
       "name": "LG Energy Solution",
       "exchange": "KRX",
       "sector": "Batteries",
-      "aliases": ["lg energy solution", "lg에너지솔루션", "엘지에너지솔루션", "373220"],
-      "cashtags": ["373220"],
-      "telegramKeywords": ["LG Energy Solution", "LG에너지솔루션", "373220"]
+      "aliases": [
+        "lg energy solution",
+        "lg에너지솔루션",
+        "엘지에너지솔루션",
+        "373220"
+      ],
+      "cashtags": [
+        "373220"
+      ],
+      "telegramKeywords": [
+        "LG Energy Solution",
+        "LG에너지솔루션",
+        "373220"
+      ]
     }
   ]
 }

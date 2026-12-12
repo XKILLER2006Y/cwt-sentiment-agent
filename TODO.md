@@ -76,7 +76,7 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
 - [x] Watermark present, removal detected
 - [x] CLI smoke test (`doctor`)
 
-82 tests, under one second.
+95 tests, under one second.
 
 ## Fix log (found during build)
 
@@ -112,11 +112,46 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
 - [x] The equity curve is a pooled sum of 550 signed returns, not a portfolio
       return. The axis caption and panel copy now say exactly that.
 
+## Live run (done 2026-12-12)
+
+- [x] First live pull: 1,535 posts, 50 news, 655 bars, 120 splits, 600 OOS
+      predictions. Direction 50.2% vs 52.3% baseline, IC −0.063. No edge. Written
+      up in `docs/live-run.md` with the aggregate evidence committed.
+- [x] `run-sync-get-dataset-items` held one connection open for the whole actor
+      run; a 15-keyword Telegram search outlived it and the socket was closed
+      mid-run, discarding a run that had already been billed. Now: start, poll,
+      download.
+- [x] A source that fails replays its last successful pull and records it under
+      `replayed_from_cache`. Verified for real — Apify credit ran out mid-work and
+      the pipeline still produced a complete report.
+- [x] Exa `type: "auto"` resolved to a minute-long deep search; one asset took
+      88 s and the connection dropped. Now `type: "fast"`, and one asset's
+      failure no longer sinks the other nine.
+- [x] LIHKG search is a substring match over thread titles: company legal names
+      return nothing in ten days, market vocabulary returns plenty. Keyword
+      strategy replaced, numeric terms excluded ("700" matches "7000客戶").
+- [x] Telegram `languageCode` is not a hard text filter: Cantonese returns under
+      `en` and nothing under `zh`; Korean needs `ko`. KRX was silently starved.
+- [x] Korean and Cantonese lexicons extended with retail slang (떡상/떡락, 상한가,
+      손절, 물림; 爆升/插水, 坐艇, 蟹貨). Naver coverage 22% → 28%, Telegram
+      57% → 63%. It did not change the result, because the unmatched remainder is
+      politics rather than sentiment.
+- [x] Cost measured from the run history: Naver $3.15, Telegram $1.37, LIHKG
+      $0.56, total $5.08 — an entire free Apify month in one pull. Defaults
+      resized to about $1.20 per run.
+- [x] A failed or aborted actor run is still billed (one aborted LIHKG run cost
+      $0.42). Noted in the cost documentation.
+
 ## Open / next
 
-- [ ] First live run: export `APIFY_TOKEN` and `EXA_API_KEY`, then `python run.py run`.
-- [ ] Tune the Telegram keyword sets against real hit rates from that run.
+- [ ] **Apify credit is exhausted for the cycle** (`monthly usage hard limit
+      exceeded`, resets 2027-01-11). Options and consequences in `SUBMISSION.md`
+      §5.
+- [ ] With fresh credit, re-pull LIHKG and KRX Telegram using the corrected
+      keyword sets and language code, then re-run to see whether the thin HKEX
+      leg improves.
+- [ ] Replace the Naver board with a per-ticker source that is actually about the
+      stock; the current board is mostly politics and spam.
 - [ ] Add a transaction-cost band to the position mapping.
-- [ ] Optional: persist per-run snapshots for day-over-day sentiment deltas.
 - [ ] Optional: extend the price range beyond 10 days and gate social features by
       availability, for a larger training sample.

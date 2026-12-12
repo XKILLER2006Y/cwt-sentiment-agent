@@ -70,7 +70,7 @@ def _keyword_run(config: Config, token: str, exchange: str, days: int, cache_dir
         "languageCode": str((cfg.get("languageCode") or {}).get(exchange, "en")),
     }
     LOG.info("telegram keyword search for %s (%d keywords)", exchange, len(run_input["keywords"]))
-    return run_actor(actor, run_input, token, cache_dir=cache_dir)
+    return run_actor(actor, run_input, token, cache_dir=cache_dir, stream=exchange)
 
 
 def _channel_run(config: Config, token: str, exchange: str, days: int, cache_dir: Path | None) -> list[dict]:
@@ -86,7 +86,7 @@ def _channel_run(config: Config, token: str, exchange: str, days: int, cache_dir
         "oldestPostDate": f"{max(1, days)} days",
     }
     LOG.info("telegram channel search for %s (%d channels)", exchange, len(channels))
-    return run_actor(actor, run_input, token, cache_dir=cache_dir)
+    return run_actor(actor, run_input, token, cache_dir=cache_dir, stream=f"{exchange}:channel")
 
 
 def fetch_telegram(

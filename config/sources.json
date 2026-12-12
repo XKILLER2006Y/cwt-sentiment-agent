@@ -1,7 +1,13 @@
 {
   "social": {
-    "HKEX": ["lihkg", "telegram"],
-    "KRX": ["naver", "telegram"]
+    "HKEX": [
+      "lihkg",
+      "telegram"
+    ],
+    "KRX": [
+      "naver",
+      "telegram"
+    ]
   },
   "apify": {
     "lihkg": {
@@ -12,14 +18,28 @@
         "mode": "search",
         "order": "desc_reply_time",
         "dateFrom": "10d",
-        "maxItems": 40
-      }
+        "maxItems": 25
+      },
+      "marketKeywords": [
+        "港股",
+        "股票",
+        "恒指",
+        "期指",
+        "牛熊",
+        "窩輪",
+        "巴巴",
+        "阿里",
+        "騰訊",
+        "美團",
+        "小米",
+        "友邦"
+      ]
     },
     "naver": {
       "actor": "hgservices/naver-stock-discussion-scraper",
       "label": "Naver Finance 종목토론실 — KR stock discussion boards",
       "input": {
-        "maxResults": 250
+        "maxResults": 100
       }
     },
     "telegram": {
@@ -27,27 +47,37 @@
       "actor": "lofomachines/telegram-keyword-search-scraper",
       "label": "Telegram — public channel keyword search",
       "fallbackActor": "silentflow/telegram-scraper",
-      "maxResultsPerKeyword": 30,
+      "maxResultsPerKeyword": 10,
       "countryCode": {
         "HKEX": "hk",
         "KRX": "kr"
       },
       "languageCode": {
         "HKEX": "en",
-        "KRX": "en"
+        "KRX": "ko"
       },
       "channels": {
-        "HKEX": ["financialjuice", "bloomberg", "tradingview"],
-        "KRX": ["financialjuice", "bloomberg", "stocknews_kr"]
+        "HKEX": [
+          "financialjuice",
+          "bloomberg",
+          "tradingview"
+        ],
+        "KRX": [
+          "financialjuice",
+          "bloomberg",
+          "stocknews_kr"
+        ]
       },
-      "fallbackMaxItems": 40
-    }
+      "fallbackMaxItems": 20
+    },
+    "budgetUsdPerRun": 1.5
   },
   "exa": {
     "category": "news",
     "numResults": 5,
     "lookbackDays": 10,
-    "maxTextChars": 2000
+    "maxTextChars": 1200,
+    "type": "fast"
   },
   "prices": {
     "interval": "60m",

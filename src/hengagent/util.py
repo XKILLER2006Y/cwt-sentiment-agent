@@ -129,9 +129,14 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def cache_json(cache_dir: Path | str, key: str, producer: Callable[[], Any]) -> Any:
-    """Disk cache keyed by a stable string; producer runs only on a miss."""
-    path = Path(cache_dir) / f"{sha256_text(key)}.json"
+def cache_json(cache_dir: Path | str, key: str, producer: Callable[[], Any], *, label: str = "") -> Any:
+    """Disk cache keyed by a stable string; producer runs only on a miss.
+
+    `label` records the file under a logical name (typically the actor), so a
+    later failure can replay the last good pull instead of losing the run.
+    """
+    directory = Path(cache_dir)
+    path = directory / f"{sha256_text(key)}.json"
     if path.exists():
         try:
             return read_json(path)
@@ -139,7 +144,55 @@ def cache_json(cache_dir: Path | str, key: str, producer: Callable[[], Any]) -> 
             LOG.warning("cache corrupted, refetching: %s", path)
     payload = producer()
     write_json(path, payload)
+    if label:
+        _remember(directory, label, path.name)
     return payload
+
+
+_INDEX_NAME = "_index.json"
+
+
+def _remember(cache_dir: Path, label: str, filename: str) -> None:
+    index = _read_index(cache_dir)
+    entries = [name for name in index.get(label, []) if name != filename]
+    entries.append(filename)
+    index[label] = entries[-20:]
+    try:
+        write_json(cache_dir / _INDEX_NAME, index)
+    except OSError:
+        pass
+
+
+def _read_index(cache_dir: Path) -> dict[str, list[str]]:
+    path = Path(cache_dir) / _INDEX_NAME
+    if not path.is_file():
+        return {}
+    try:
+        data = read_json(path)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): [str(v) for v in (vals or [])] for k, vals in data.items()}
+
+
+def latest_cached(cache_dir: Path | str, label: str) -> tuple[Path, Any] | None:
+    """Newest cached payload recorded under `label`, or None.
+
+    Used only after a producer has already failed: a paid source that returns a
+    quota error or drops the connection should degrade to the last pull it made,
+    visibly, rather than aborting a run whose other sources already succeeded.
+    """
+    directory = Path(cache_dir)
+    for filename in reversed(_read_index(directory).get(label, [])):
+        path = directory / filename
+        if not path.is_file():
+            continue
+        try:
+            return path, read_json(path)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def _sleep_backoff(attempt: int, base: float) -> None:
