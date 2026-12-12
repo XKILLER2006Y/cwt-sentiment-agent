@@ -32,7 +32,7 @@ CSS = """
   --ink:#0a1424; --ink-2:#2b3950; --muted:#5a6c88;
   --line:#dde4ee; --line-2:#c6d2e2;
 
-  --primary:#1d4ed8; --primary-2:#2563eb; --primary-soft:rgba(29,78,216,.08);
+  --primary:#1d4ed8; --primary-2:#2563eb; --on-primary:#ffffff; --primary-soft:rgba(29,78,216,.08);
   --pos:#047857; --pos-bg:#e3f7ee; --pos-ink:#0a5c3f;
   --neg:#c02626; --neg-bg:#fcebeb; --neg-ink:#8c1d18;
   --flat-bg:#eef2f8; --flat-ink:#33415c;
@@ -54,7 +54,7 @@ CSS = """
     --ink:#e9eff8; --ink-2:#c2cfdf; --muted:#94a5bd;
     --line:#1f2c3e; --line-2:#2c3d54;
 
-    --primary:#8fb6ff; --primary-2:#6ba6ff; --primary-soft:rgba(127,176,255,.12);
+    --primary:#8fb6ff; --primary-2:#6ba6ff; --on-primary:#071018; --primary-soft:rgba(127,176,255,.12);
     --pos:#4ade80; --pos-bg:rgba(74,222,128,.13); --pos-ink:#86efac;
     --neg:#f87171; --neg-bg:rgba(248,113,113,.14); --neg-ink:#fca5a5;
     --flat-bg:rgba(148,165,189,.14); --flat-ink:#cbd7e6;
@@ -72,7 +72,7 @@ CSS = """
   --ink:#e9eff8; --ink-2:#c2cfdf; --muted:#94a5bd;
   --line:#1f2c3e; --line-2:#2c3d54;
 
-  --primary:#8fb6ff; --primary-2:#6ba6ff; --primary-soft:rgba(127,176,255,.12);
+  --primary:#8fb6ff; --primary-2:#6ba6ff; --on-primary:#071018; --primary-soft:rgba(127,176,255,.12);
   --pos:#4ade80; --pos-bg:rgba(74,222,128,.13); --pos-ink:#86efac;
   --neg:#f87171; --neg-bg:rgba(248,113,113,.14); --neg-ink:#fca5a5;
   --flat-bg:rgba(148,165,189,.14); --flat-ink:#cbd7e6;
@@ -113,7 +113,7 @@ code{
 .mark{
   flex:0 0 auto;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
   background:linear-gradient(150deg,var(--primary),var(--primary-2));
-  color:#fff;font:700 14px/1 var(--font-mono);letter-spacing:.02em;
+  color:var(--on-primary);font:700 14px/1 var(--font-mono);letter-spacing:.02em;
   box-shadow:0 6px 18px -10px var(--primary);margin-top:2px
 }
 .eyebrow{
