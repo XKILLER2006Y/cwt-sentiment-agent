@@ -13,7 +13,7 @@ cd cwt-sentiment-agent
 python run.py doctor      # config, tokens, actor IDs, output dir
 python run.py demo        # synthetic 10-day run, writes out/report.html
 python run.py verify      # watermark + sha256 check on the report
-python run.py selftest    # 78 unit tests
+python run.py selftest    # 82 unit tests
 ```
 
 - `demo` is deterministic: same seed → same numbers → same report.
@@ -37,19 +37,16 @@ python run.py selftest    # 78 unit tests
 ## 3. Live mode (keys needed)
 
 ```bash
-export APIFY_TOKEN=apify_api_...
-export EXA_API_KEY=exa_...
+cp .env.example .env          # paste APIFY_TOKEN and EXA_API_KEY
+python run.py doctor          # prints every token, actor and the .env state
 python run.py run
 ```
 
-- One LIHKG run (≤15 keywords × 40 threads), one Naver run (5 × 250 posts),
-  two Telegram keyword runs (15 keywords × 30 results), 10 Exa news searches,
-  10 Yahoo chart calls. Roughly a few dollars in credit per pull; the cache means
-  one paid pull per UTC day.
-- Partial credentials degrade gracefully: no Apify token and social is skipped,
-  no Exa key and news is skipped, prices always load.
-- Optional LLM sentiment instead of the built-in lexicon:
-  `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible).
+`.env` is read automatically (exported variables take precedence). Live mode
+degrades gracefully — no Apify token and social is skipped, no Exa key and news is
+skipped, prices always load. Roughly a few dollars in credit per pull; the cache
+means one paid pull per UTC day. Optional LLM sentiment instead of the built-in
+lexicon: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible).
 - All knobs are env vars; names are in `.env.example`.
 
 ## 4. Actors (for reproduction)

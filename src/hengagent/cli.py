@@ -12,7 +12,7 @@ from . import AUTHOR_EMAIL, PROJECT_NAME, VERSION
 from . import watermark
 from .config import load_config, project_root
 from .pipeline import DEMO_DAYS, run_pipeline
-from .util import LOG, env, setup_logging
+from .util import LOG, env, load_env_file, setup_logging
 
 
 def _print_summary(result) -> None:
@@ -93,6 +93,13 @@ def _doctor() -> int:
         else:
             state = "set" if value else "—"
         print(f"{name:<12}: {state}")
+
+    dotenv = root / ".env"
+    if dotenv.is_file():
+        loaded = load_env_file(dotenv)
+        print(f".env        : {dotenv.name} with {len(loaded)} key(s) · real environment wins")
+    else:
+        print(".env        : not present · copy .env.example to .env, or export the variables")
 
     out_dir = root / "out"
     try:
@@ -178,6 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     setup_logging(args.verbose)
+
+    # `.env` is how the docs tell a reviewer to supply credentials, so it has to
+    # be honoured before anything reads an environment variable.
+    from_env = load_env_file(project_root() / ".env")
 
     try:
         if args.command == "demo":

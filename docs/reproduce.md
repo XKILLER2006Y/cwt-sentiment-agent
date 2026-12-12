@@ -155,7 +155,7 @@ Apify 300-second limit is the binding constraint on how much can be pulled at on
 ## 6. What a reviewer should check first
 
 ```bash
-python run.py selftest    # 78 tests, <1 s
+python run.py selftest    # 82 tests, <1 s
 python run.py demo        # deterministic offline run, no keys
 python run.py verify      # watermark + sha256 of the generated report
 ```

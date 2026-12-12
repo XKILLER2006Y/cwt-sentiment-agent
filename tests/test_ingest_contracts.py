@@ -12,6 +12,7 @@ response shape.
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ if str(SRC) not in sys.path:
 
 from hengagent.config import load_config
 from hengagent.ingest import apify, exa
+from hengagent.util import load_env_file
 
 KST = timezone(timedelta(hours=9))
 
@@ -210,6 +212,50 @@ class TestExaInput(unittest.TestCase):
             query = kwargs["payload"]["query"]
             self.assertIn(asset.symbol, query)
             self.assertIn(asset.name, query)
+
+
+class TestEnvFile(unittest.TestCase):
+    def test_loads_pairs_and_ignores_noise(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text(
+                "# comment line\n"
+                "\n"
+                "APIFY_TOKEN=apify_api_abc\n"
+                'EXA_API_KEY = "exa_123"\n'
+                "export LLM_MODEL='gpt-4o-mini'\n"
+                "NOT A PAIR\n"
+                "=no-key\n",
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {}, clear=True):
+                loaded = load_env_file(path)
+                self.assertEqual(loaded["APIFY_TOKEN"], "apify_api_abc")
+                self.assertEqual(loaded["EXA_API_KEY"], "exa_123")
+                self.assertEqual(loaded["LLM_MODEL"], "gpt-4o-mini")
+                self.assertEqual(os.environ["EXA_API_KEY"], "exa_123")
+                self.assertNotIn("", loaded)
+
+    def test_real_environment_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text("APIFY_TOKEN=from-file\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"APIFY_TOKEN": "from-shell"}, clear=True):
+                load_env_file(path)
+                self.assertEqual(os.environ["APIFY_TOKEN"], "from-shell")
+
+    def test_missing_file_is_not_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(load_env_file(Path(tmp) / "absent.env"), {})
+
+    def test_shipped_example_parses(self):
+        """`.env.example` is the documented starting point, so it must parse."""
+        with mock.patch.dict(os.environ, {}, clear=True):
+            loaded = load_env_file(ROOT / ".env.example")
+        self.assertIn("APIFY_TOKEN", loaded)
+        self.assertIn("EXA_API_KEY", loaded)
+        self.assertEqual(loaded["APIFY_TOKEN"], "")
+        self.assertEqual(loaded["HENGAGENT_BAR_MINUTES"], "60")
 
 
 if __name__ == "__main__":

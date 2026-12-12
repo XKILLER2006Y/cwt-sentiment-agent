@@ -191,3 +191,44 @@ def http_json(
 def env(name: str, default: str = "") -> str:
     value = os.environ.get(name, default)
     return value.strip()
+
+
+def load_env_file(path: Path) -> dict[str, str]:
+    """Load `KEY=value` pairs from a .env file without clobbering the environment.
+
+    The docs tell a reviewer to `cp .env.example .env`, so something has to read
+    that file — otherwise the documented first command reports every token as
+    missing. Real environment variables always win, so exporting a token in the
+    shell still overrides whatever is in the file.
+
+    Stdlib only, and deliberately forgiving: comments, blank lines, `export`
+    prefixes, CRLF and quoted values are all accepted. A malformed line is
+    skipped rather than raised, because a broken .env should degrade to "no
+    credentials" instead of a traceback.
+    """
+    target = Path(path)
+    if not target.is_file():
+        return {}
+
+    loaded: dict[str, str] = {}
+    try:
+        raw = target.read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return {}
+
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.lower().startswith("export "):
+            line = line[7:].strip()
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        if not key or not key.replace("_", "").isalnum():
+            continue
+        loaded[key] = value
+        os.environ.setdefault(key, value)
+    return loaded

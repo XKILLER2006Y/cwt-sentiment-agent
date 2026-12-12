@@ -42,7 +42,7 @@ Python 3.10+. No third-party packages — the whole pipeline is stdlib.
 python run.py doctor      # config, tokens, actors, output dir
 python run.py demo        # offline synthetic run, no API keys
 python run.py verify      # report watermark + sha256 sidecar
-python run.py selftest    # 78 unit tests
+python run.py selftest    # 82 unit tests
 python tools/package.py   # rebuild the release zip
 ```
 
@@ -57,14 +57,16 @@ otherwise.
 Live mode:
 
 ```bash
-export APIFY_TOKEN=apify_api_...
-export EXA_API_KEY=exa_...
+cp .env.example .env          # paste APIFY_TOKEN and EXA_API_KEY into it
+python run.py doctor          # should print "live mode : ready"
 python run.py run
 ```
 
-Live mode degrades gracefully: no `APIFY_TOKEN` and the social sources are
-skipped, no `EXA_API_KEY` and news is skipped, but Yahoo prices still load and
-the price model still trains. `.env.example` lists every variable.
+The CLI loads `.env` automatically. Exported environment variables still win, so
+`export APIFY_TOKEN=...` works too if you prefer the shell. Live mode degrades
+gracefully: no `APIFY_TOKEN` and the social sources are skipped, no `EXA_API_KEY`
+and news is skipped, but Yahoo prices still load and the price model still
+trains. `.env.example` lists every variable.
 
 Optional LLM sentiment scorer (OpenAI-compatible); without it the deterministic
 multilingual lexicon is used:
@@ -219,7 +221,7 @@ docs/              research.md (contracts, leakage), reproduce.md (actor IDs, in
                    cost), robustness.md (seed sweep), preview/ (rendered report)
 src/hengagent/     pipeline, ingest, normalize, sentiment, technical, features,
                    validation, model, charts, report, report_assets, cli
-tests/             78 deterministic unit + integration tests
+tests/             82 deterministic unit + integration tests
 run.py             zero-install entrypoint
 out/               generated artifacts
 ```

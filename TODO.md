@@ -76,7 +76,7 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
 - [x] Watermark present, removal detected
 - [x] CLI smoke test (`doctor`)
 
-78 tests, under one second.
+82 tests, under one second.
 
 ## Fix log (found during build)
 
@@ -108,6 +108,7 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
       every row and LIHKG/Naver evidence never appeared. Ranking is per source.
 - [x] The demo banner was a flex container, so its text broke into three columns.
       Block flow now, with the accent on a left border.
+- [x] The docs told a reviewer to `cp .env.example .env` but nothing read that file, so the documented first command reported every token as missing. The CLI now loads it, with real environment variables taking precedence.
 - [x] The equity curve is a pooled sum of 550 signed returns, not a portfolio
       return. The axis caption and panel copy now say exactly that.
 

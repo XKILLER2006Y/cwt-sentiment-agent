@@ -59,7 +59,7 @@ Reproduce in 30 seconds, no keys
 --------------------------------
     git clone https://github.com/XKILLER2006Y/cwt-sentiment-agent
     cd cwt-sentiment-agent
-    python run.py selftest     # 78 tests
+    python run.py selftest     # 82 tests
     python run.py demo         # offline run, writes out/report.html
     python run.py verify       # watermark + sha256 check
 
