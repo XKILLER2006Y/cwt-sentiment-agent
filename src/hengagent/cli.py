@@ -58,6 +58,11 @@ def _print_summary(result) -> None:
             f"MAE {price['mae_price']:,.3f} · RMSE {price['rmse_price']:,.3f} · "
             f"MAPE {price['mape']:.3f}% over {price['n']} predictions"
         )
+    replayed = result.manifest.get("replayed_from_cache") or []
+    if replayed:
+        print(f"replayed   : {len(replayed)} source(s) served from the last successful pull")
+        for entry in replayed:
+            print(f"             · {entry}")
     print(f"report     : {result.report_path}")
     print(f"metrics    : {result.metrics_path}")
 

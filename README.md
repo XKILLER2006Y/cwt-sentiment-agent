@@ -42,7 +42,7 @@ Python 3.10+. No third-party packages — the whole pipeline is stdlib.
 python run.py doctor      # config, tokens, actors, output dir
 python run.py demo        # offline synthetic run, no API keys
 python run.py verify      # report watermark + sha256 sidecar
-python run.py selftest    # 95 tests
+python run.py selftest    # 97 tests
 python tools/package.py   # rebuild the release zip
 ```
 
@@ -237,7 +237,7 @@ docs/              research.md (contracts, leakage), reproduce.md (actor IDs, in
                    what it cost and why it found no edge), preview/ (rendered report)
 src/hengagent/     pipeline, ingest, normalize, sentiment, technical, features,
                    validation, model, charts, report, report_assets, cli
-tests/             95 deterministic unit + integration tests
+tests/             97 deterministic unit + integration tests
 run.py             zero-install entrypoint
 out/               generated artifacts
 ```

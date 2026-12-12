@@ -163,7 +163,7 @@ Three things the first live pull taught the configuration:
 ## 6. What a reviewer should check first
 
 ```bash
-python run.py selftest    # 95 tests, <1 s
+python run.py selftest    # 97 tests, <1 s
 python run.py demo        # deterministic offline run, no keys
 python run.py verify      # watermark + sha256 of the generated report
 ```
