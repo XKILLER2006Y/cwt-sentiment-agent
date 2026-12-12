@@ -2,6 +2,8 @@
 
 **Samar Rai** · samarrai2612@gmail.com · v1.1.0 · Python 3.10+, stdlib only
 
+**Repo:** <https://github.com/XKILLER2006Y/cwt-sentiment-agent> · **Report:** <https://xkiller2006y.github.io/cwt-sentiment-agent/preview/report.html>
+
 ---
 
 ## 1. Run it (no keys needed)

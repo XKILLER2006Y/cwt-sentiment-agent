@@ -23,6 +23,13 @@ an embargo. The output is one self-contained HTML report.
 
 Author: **Samar Rai** · samarrai2612@gmail.com
 
+**Source:** <https://github.com/XKILLER2006Y/cwt-sentiment-agent>
+**Landing page:** <https://xkiller2006y.github.io/cwt-sentiment-agent/>
+**Rendered report:** <https://xkiller2006y.github.io/cwt-sentiment-agent/preview/report.html>
+
+`docs/preview/report.html` is the committed output of `python run.py demo`, so the
+deliverable can be read without running anything.
+
 ---
 
 ## Quick start
@@ -39,6 +46,11 @@ python tools/package.py   # rebuild the release zip
 
 `demo` writes `out/report.html` and the artifacts below in about four seconds.
 Open the HTML in any browser.
+
+No credentials at all? `python run.py run` still fetches real Yahoo Finance
+60-minute bars, builds the feature matrix and trains both models — it only skips
+the social and news blocks, and the report says so instead of pretending
+otherwise.
 
 Live mode:
 

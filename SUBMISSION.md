@@ -29,7 +29,7 @@ Hi Gilad,
 
 Attached is my submission for the AI agents developer internship assessment.
 
-Repository: <REPO LINK>
+Repository: https://github.com/XKILLER2006Y/cwt-sentiment-agent
 
 What it does
 ------------
@@ -57,7 +57,7 @@ sample.
 
 Reproduce in 30 seconds, no keys
 --------------------------------
-    git clone <REPO LINK>
+    git clone https://github.com/XKILLER2006Y/cwt-sentiment-agent
     cd cwt-sentiment-agent
     python run.py selftest     # 63 tests
     python run.py demo         # offline run, writes out/report.html
