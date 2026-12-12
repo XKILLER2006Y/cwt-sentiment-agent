@@ -19,6 +19,11 @@ from . import charts, watermark
 from .config import Config
 from .report_assets import CSS, SORT_JS, THEME_JS
 
+# Below this many posts a source is technically present and statistically useless.
+# The coverage panel says so instead of showing a green tick that overstates it.
+THIN_SOURCE_POSTS = 25
+
+
 def _esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
@@ -201,7 +206,14 @@ def _coverage_panel(exchange: str, items: list[dict], source_map: dict[str, list
     required = source_map.get(exchange, [])
     covered = [name for name in required if name in observed]
     checks = []
-    if len(covered) >= 2:
+    # "Present" and "carrying a signal" are different claims. Five posts next to
+    # three hundred satisfies the brief's two-source rule on paper and means
+    # nothing statistically, so say which one it is.
+    thin = [name for name in covered if counts.get(name, 0) < THIN_SOURCE_POSTS]
+    if len(covered) >= 2 and thin:
+        detail = ", ".join(f"{_esc(labels.get(n, n))} {counts.get(n, 0)}" for n in thin)
+        checks.append(f'<span class="check warn">2 sources present, thin: {detail}</span>')
+    elif len(covered) >= 2:
         checks.append(f'<span class="check ok">✓ {len(covered)} social sources present</span>')
     elif len(covered) == 1:
         checks.append('<span class="check warn">1 social source present</span>')

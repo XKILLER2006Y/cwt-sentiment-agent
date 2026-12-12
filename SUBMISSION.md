@@ -10,7 +10,7 @@ Author: Samar Rai · samarrai2612@gmail.com
 
 - [x] Repository pushed — `https://github.com/XKILLER2006Y/cwt-sentiment-agent`.
 - [x] `APIFY_TOKEN` and `EXA_API_KEY` supplied (pasted in the email, never committed).
-- [x] `python run.py selftest` green — 97 tests.
+- [x] `python run.py selftest` green — 100 tests.
 - [x] `python run.py demo` produced `out/report.html`.
 - [x] `python run.py verify` exits 0.
 - [x] A real live pull was performed; results in `docs/live-run.md`.
@@ -93,7 +93,7 @@ Reproduce in 30 seconds, no keys
 --------------------------------
     git clone https://github.com/XKILLER2006Y/cwt-sentiment-agent
     cd cwt-sentiment-agent
-    python run.py selftest     # 97 tests
+    python run.py selftest     # 100 tests
     python run.py demo         # offline run, writes out/report.html
     python run.py verify       # watermark + sha256 check
 

@@ -76,7 +76,7 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
 - [x] Watermark present, removal detected
 - [x] CLI smoke test (`doctor`)
 
-97 tests, under one second.
+100 tests, under one second.
 
 ## Fix log (found during build)
 

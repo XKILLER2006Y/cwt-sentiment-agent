@@ -99,6 +99,36 @@ class TestChartsAreThemable(unittest.TestCase):
         self.assertLess(float(negative.group(1)), 50.0)
 
 
+class TestCoverageHonesty(unittest.TestCase):
+    """Two sources 'present' and two sources 'carrying signal' are different claims."""
+
+    def _panel(self, counts: dict[str, int]) -> str:
+        from hengagent.report import _coverage_panel
+
+        items = [{"sources": counts}]
+        return _coverage_panel(
+            "HKEX", items, {"HKEX": ["lihkg", "telegram"]},
+            {"lihkg": "LIHKG", "telegram": "Telegram"},
+        )
+
+    def test_a_thin_second_source_is_flagged_not_ticks(self):
+        panel = self._panel({"lihkg": 5, "telegram": 286})
+        self.assertIn("thin", panel)
+        self.assertIn("LIHKG 5", panel)
+        self.assertNotIn("✓ 2 social sources present", panel)
+
+    def test_healthy_coverage_gets_the_plain_tick(self):
+        panel = self._panel({"lihkg": 300, "telegram": 286})
+        self.assertIn("✓ 2 social sources present", panel)
+        self.assertNotIn("thin", panel)
+
+    def test_the_threshold_is_below_a_signal_worth_of_posts(self):
+        from hengagent.report import THIN_SOURCE_POSTS
+
+        self.assertGreaterEqual(THIN_SOURCE_POSTS, 10)
+        self.assertLessEqual(THIN_SOURCE_POSTS, 100)
+
+
 class TestEvidenceBalance(unittest.TestCase):
     def _post(self, source: str, index: int, likes: int) -> Post:
         from datetime import datetime, timezone

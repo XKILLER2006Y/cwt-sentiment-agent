@@ -42,7 +42,7 @@ Python 3.10+. No third-party packages — the whole pipeline is stdlib.
 python run.py doctor      # config, tokens, actors, output dir
 python run.py demo        # offline synthetic run, no API keys
 python run.py verify      # report watermark + sha256 sidecar
-python run.py selftest    # 97 tests
+python run.py selftest    # 100 tests
 python tools/package.py   # rebuild the release zip
 ```
 
