@@ -146,7 +146,13 @@ def build_features(
             recent = mention_history[-3:]
             baseline_mentions = _mean(recent) if recent else 0.0
             mention_vel = math.log1p(mentions) - math.log1p(baseline_mentions)
-            reach = _mean(math.log1p(post.followers) for post in bucket_posts) if bucket_posts else 0.0
+            # Clamped: log1p raises on a count below -1, and actor counters are
+            # untrusted input. A bad reach figure must not abort the whole run.
+            reach = (
+                _mean(math.log1p(max(0, post.followers)) for post in bucket_posts)
+                if bucket_posts
+                else 0.0
+            )
 
             news_scores = [item.score if item.score is not None else 0.0 for item in bucket_news]
             news_sent = _mean(news_scores)

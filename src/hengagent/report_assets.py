@@ -473,7 +473,7 @@ SORT_JS = """
   function boot(){
     Array.prototype.forEach.call(document.querySelectorAll("[data-table-group]"),function(group){
       var table=group.querySelector("table");
-      if(table)sortTable(table.id,"mentions",-1);
+      if(table)sortTable(table.id,"mentions",1);
     });
   }
   document.addEventListener("click",function(event){

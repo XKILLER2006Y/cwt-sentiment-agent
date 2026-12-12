@@ -107,6 +107,7 @@ def _doctor() -> int:
         print(".env        : not present · copy .env.example to .env, or export the variables")
 
     out_dir = root / "out"
+    writable = True
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
         probe = out_dir / ".write-probe"
@@ -114,6 +115,7 @@ def _doctor() -> int:
         probe.unlink()
         print(f"out dir     : writable ({out_dir})")
     except OSError as exc:
+        writable = False
         print(f"out dir     : FAIL — {exc}")
 
     if env("APIFY_TOKEN") and env("EXA_API_KEY"):
@@ -122,7 +124,7 @@ def _doctor() -> int:
         print("live mode   : partial — missing token means that source is skipped, prices still load")
     else:
         print("live mode   : price-only (Yahoo needs no key) · demo mode needs nothing")
-    return 0
+    return 0 if writable else 1
 
 
 def _verify(raw_path: str) -> int:

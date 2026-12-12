@@ -422,8 +422,15 @@ def run_pipeline(
         },
         "sources": {
             "social_per_exchange": source_map,
-            "social": ["apify:lihkg", "apify:naver", "apify:telegram"] if mode == "live" else ["synthetic"],
-            "news": ["exa"] if mode == "live" else ["synthetic"],
+            # What actually produced rows, not what was configured. A live run
+            # with no token used to advertise three Apify actors and Exa while
+            # carrying zero posts; the manifest is evidence, so it must not lie.
+            "social": (
+                [f"apify:{name}" for name in sorted({post.source for post in posts})]
+                if mode == "live"
+                else ["synthetic"]
+            ),
+            "news": (["exa"] if news else []) if mode == "live" else ["synthetic"],
             "prices": ["yahoo"] if mode == "live" else ["synthetic"],
             "actors": {
                 "lihkg": (config.sources.get("apify", {}).get("lihkg", {}) or {}).get("actor", ""),

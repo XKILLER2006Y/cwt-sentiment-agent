@@ -429,5 +429,46 @@ class TestEnvFile(unittest.TestCase):
         self.assertEqual(loaded["HENGAGENT_BAR_MINUTES"], "60")
 
 
+class TestUntrustedCounts(unittest.TestCase):
+    """Counters arrive from scraped pages. A malformed one must not kill a run."""
+
+    def test_cached_exa_path_still_sends_the_api_key(self):
+        """The cache key is not the credential.
+
+        The first live run was fetched through this branch; a rename once made the
+        cache filename the `x-api-key`, which only fails on a cache *miss*, so the
+        uncached test above stayed green while every fresh run returned no news.
+        """
+        config = load_config(ROOT)
+        seen = []
+
+        def fake(method, url, **kwargs):
+            seen.append(kwargs["headers"]["x-api-key"])
+            return {"results": []}
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(exa, "http_json", side_effect=fake):
+            exa.fetch_news(config, "exa-key", days=1, cache_dir=Path(tmp))
+
+        self.assertEqual(seen, ["exa-key"] * len(config.assets))
+
+    def test_negative_follower_count_does_not_crash_features(self):
+        from hengagent.features import build_features
+        from hengagent.models import Asset, Bar, Post
+
+        t0 = datetime(2026, 12, 1, 1, 30, tzinfo=timezone.utc)
+        asset = Asset("0700.HK", "Tencent Holdings", "HKEX", ("tencent",))
+        bars = [
+            Bar("0700.HK", t0 + timedelta(hours=index), 100 + index, 101 + index, 99 + index, 100.5 + index, 1000.0)
+            for index in range(4)
+        ]
+        post = Post(
+            source="telegram", post_id="p", asset="0700.HK", created_at=t0 + timedelta(minutes=5),
+            text="tencent", followers=-2, score=0.5, label="positive",
+        )
+        rows = build_features([asset], [post], [], bars, bar_minutes=60)
+        self.assertEqual(len(rows), len(bars))
+        self.assertEqual(rows[0].features["log_reach"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

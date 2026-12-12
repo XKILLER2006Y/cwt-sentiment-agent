@@ -57,11 +57,11 @@ def fetch_news(config: Config, key: str, *, days: int | None = None, cache_dir: 
         try:
             if cache_dir is not None:
                 day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                key = f"exa:{asset.symbol}:{lookback}:{day}"
+                cache_key = f"exa:{asset.symbol}:{lookback}:{day}"
                 label = f"exa:{asset.symbol}"
                 try:
                     results = cache_json(
-                        cache_dir, key,
+                        cache_dir, cache_key,
                         lambda a=asset: _search(a, lookback, cfg, key),
                         label=label,
                     )
