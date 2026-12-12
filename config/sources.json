@@ -1,0 +1,70 @@
+{
+  "social": {
+    "HKEX": ["lihkg", "telegram"],
+    "KRX": ["naver", "telegram"]
+  },
+  "apify": {
+    "lihkg": {
+      "actor": "claude_code_reviewer/lihkg-scraper",
+      "label": "LIHKG (連登) — HK forum keyword search",
+      "maxKeywordsPerAsset": 3,
+      "input": {
+        "mode": "search",
+        "order": "desc_reply_time",
+        "dateFrom": "10d",
+        "maxItems": 40
+      }
+    },
+    "naver": {
+      "actor": "hgservices/naver-stock-discussion-scraper",
+      "label": "Naver Finance 종목토론실 — KR stock discussion boards",
+      "input": {
+        "maxResults": 250
+      }
+    },
+    "telegram": {
+      "provider": "keyword_search",
+      "actor": "lofomachines/telegram-keyword-search-scraper",
+      "label": "Telegram — public channel keyword search",
+      "fallbackActor": "silentflow/telegram-scraper",
+      "maxResultsPerKeyword": 30,
+      "countryCode": {
+        "HKEX": "hk",
+        "KRX": "kr"
+      },
+      "languageCode": {
+        "HKEX": "en",
+        "KRX": "en"
+      },
+      "channels": {
+        "HKEX": ["financialjuice", "bloomberg", "tradingview"],
+        "KRX": ["financialjuice", "bloomberg", "stocknews_kr"]
+      },
+      "fallbackMaxItems": 40
+    }
+  },
+  "exa": {
+    "category": "news",
+    "numResults": 5,
+    "lookbackDays": 10,
+    "maxTextChars": 2000
+  },
+  "prices": {
+    "interval": "60m",
+    "range": "10d",
+    "barMinutes": 60
+  },
+  "validation": {
+    "minTrain": 40,
+    "embargoBars": 1,
+    "ridgeLam": 10.0,
+    "logisticLam": 1.0
+  },
+  "position": {
+    "stopAtr": 1.0,
+    "targetAtr": 2.0,
+    "minProbLong": 0.55,
+    "maxProbShort": 0.45,
+    "minEdgeBps": 5.0
+  }
+}
