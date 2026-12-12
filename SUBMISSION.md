@@ -95,6 +95,12 @@ majority baseline +8.5 to +14.7 points, Spearman IC always positive. The table i
 in docs/robustness.md. No transaction costs or slippage are modelled. The report
 states all of this in the document itself.
 
+One check that cuts the other way, and I would rather send it than have you find
+it: with the social and news blocks removed, the same model scores 51.0% against
+a 52.3% majority baseline — no edge at all. The sentiment features are what carry
+the result, which is the point of the exercise. Run `python run.py run` with no
+credentials to reproduce that number in about six seconds.
+
 Thanks for the time — happy to walk through any part of it.
 
 Samar Rai
