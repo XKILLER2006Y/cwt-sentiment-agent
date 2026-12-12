@@ -1,0 +1,216 @@
+"""Live-client contracts.
+
+The pipeline ships without credentials, so the network layer cannot be exercised
+in CI. What *can* be pinned is everything between the config and the socket: the
+actor URL, the request payload, the auth header, the response unwrapping and the
+day cache. If any of that is wrong the live run fails on the reviewer's first
+command, which is the worst possible moment to find out.
+
+So: patch `http_json`, assert the exact request, and feed back the documented
+response shape.
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from hengagent.config import load_config
+from hengagent.ingest import apify, exa
+
+KST = timezone(timedelta(hours=9))
+
+
+class TestActorUrl(unittest.TestCase):
+    def test_slash_is_escaped_for_the_api(self):
+        self.assertEqual(
+            apify._actor_url("claude_code_reviewer/lihkg-scraper"),
+            "https://api.apify.com/v2/acts/claude_code_reviewer~lihkg-scraper/run-sync-get-dataset-items",
+        )
+
+
+class TestRunActor(unittest.TestCase):
+    def test_missing_token_is_a_loud_failure(self):
+        with self.assertRaises(RuntimeError):
+            apify.run_actor("a/b", {}, "")
+
+    def test_list_response_keeps_only_dicts(self):
+        rows = [{"text": "x"}, "junk", None, {"text": "y"}]
+        with mock.patch.object(apify, "http_json", return_value=rows):
+            got = apify.run_actor("a/b", {"k": 1}, "token")
+        self.assertEqual([row["text"] for row in got], ["x", "y"])
+
+    def test_error_payload_raises(self):
+        with mock.patch.object(apify, "http_json", return_value={"error": {"message": "nope"}}):
+            with self.assertRaises(RuntimeError):
+                apify.run_actor("a/b", {}, "token")
+
+    def test_unexpected_shape_is_empty_not_a_crash(self):
+        with mock.patch.object(apify, "http_json", return_value={"unexpected": 1}):
+            self.assertEqual(apify.run_actor("a/b", {}, "token"), [])
+
+    def test_bearer_header_and_payload_are_sent(self):
+        captured = {}
+
+        def fake(method, url, **kwargs):
+            captured["method"] = method
+            captured["url"] = url
+            captured.update(kwargs)
+            return []
+
+        with mock.patch.object(apify, "http_json", side_effect=fake):
+            apify.run_actor("a/b", {"keywords": ["x"]}, "secret-token")
+
+        self.assertEqual(captured["method"], "POST")
+        self.assertTrue(captured["url"].endswith("/run-sync-get-dataset-items"))
+        self.assertEqual(captured["headers"]["Authorization"], "Bearer secret-token")
+        self.assertEqual(captured["payload"], {"keywords": ["x"]})
+        self.assertGreaterEqual(captured["timeout"], 120)
+
+    def test_second_call_same_day_uses_the_cache(self):
+        calls = []
+
+        def fake(*args, **kwargs):
+            calls.append(1)
+            return [{"text": "cached"}]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(apify, "http_json", side_effect=fake):
+                first = apify.run_actor("a/b", {"k": 1}, "t", cache_dir=Path(tmp))
+                second = apify.run_actor("a/b", {"k": 1}, "t", cache_dir=Path(tmp))
+
+        self.assertEqual(len(calls), 1, "cache miss on an identical request")
+        self.assertEqual(first, second)
+
+
+class TestLihkgInput(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = load_config(ROOT)
+        cls.captured = {}
+
+    def _run(self):
+        def fake(method, url, **kwargs):
+            self.captured.update(kwargs)
+            self.captured["url"] = url
+            return []
+
+        with mock.patch.object(apify, "http_json", side_effect=fake):
+            apify.fetch_lihkg(self.config, "t")
+        return self.captured
+
+    def test_keywords_are_sane(self):
+        captured = self._run()
+        keywords = captured["payload"]["keywords"]
+        self.assertTrue(keywords)
+        self.assertEqual(len(keywords), len(set(keywords)), "duplicate keywords")
+        for term in keywords:
+            self.assertGreaterEqual(len(term), 2)
+            self.assertFalse(term.isdigit(), f"numeric-only term {term!r} matches noise")
+
+    def test_every_hkex_asset_has_a_term(self):
+        captured = self._run()
+        blob = " ".join(captured["payload"]["keywords"]).casefold()
+        for asset in self.config.assets_for("HKEX"):
+            terms = [asset.name] + list(asset.aliases)
+            self.assertTrue(
+                any(term.casefold() in blob for term in terms if term),
+                f"{asset.symbol} has no LIHKG search term",
+            )
+
+    def test_keyword_budget_respected(self):
+        captured = self._run()
+        cap = int(self.config.sources["apify"]["lihkg"].get("maxKeywordsPerAsset", 3))
+        self.assertLessEqual(len(captured["payload"]["keywords"]), cap * 5)
+
+    def test_actor_and_mode_come_from_config(self):
+        captured = self._run()
+        self.assertIn("lihkg", captured["url"])
+        self.assertEqual(captured["payload"].get("mode"), "search")
+        self.assertIn("maxItems", captured["payload"])
+
+
+class TestNaverInput(unittest.TestCase):
+    def test_stocks_are_krx_codes_and_date_is_kst(self):
+        config = load_config(ROOT)
+        captured = {}
+
+        def fake(method, url, **kwargs):
+            captured.update(kwargs)
+            captured["url"] = url
+            return []
+
+        with mock.patch.object(apify, "http_json", side_effect=fake):
+            apify.fetch_naver(config, "t", days=10)
+
+        codes = captured["payload"]["stocks"]
+        self.assertEqual(codes, [asset.code for asset in config.assets_for("KRX")])
+        self.assertEqual(len(codes), 5)
+        for code in codes:
+            self.assertRegex(code, r"^\d{6}$")
+
+        stamp = captured["payload"]["dateFrom"]
+        parsed = datetime.strptime(stamp, "%Y-%m-%d")
+        expected = (datetime.now(KST) - timedelta(days=10)).date()
+        self.assertLessEqual(abs((parsed.date() - expected).days), 1)
+        self.assertIn("naver", captured["url"])
+
+
+class TestExaInput(unittest.TestCase):
+    def test_missing_key_raises(self):
+        with self.assertRaises(RuntimeError):
+            exa.fetch_news(load_config(ROOT), "")
+
+    def test_payload_and_header(self):
+        config = load_config(ROOT)
+        seen = []
+
+        def fake(method, url, **kwargs):
+            seen.append((url, kwargs))
+            return {"results": [{"title": "t", "url": "u", "publishedDate": "2026-12-01T00:00:00Z"}]}
+
+        with mock.patch.object(exa, "http_json", side_effect=fake):
+            rows = exa.fetch_news(config, "exa-key", days=10)
+
+        self.assertEqual(len(seen), len(config.assets), "one search per asset")
+        url, kwargs = seen[0]
+        self.assertEqual(url, exa.EXA_URL)
+        self.assertEqual(kwargs["headers"]["x-api-key"], "exa-key")
+
+        payload = kwargs["payload"]
+        self.assertEqual(payload["category"], "news")
+        self.assertEqual(payload["type"], "auto")
+        self.assertGreaterEqual(int(payload["numResults"]), 1)
+        self.assertIn("maxCharacters", payload["contents"]["text"])
+
+        start = datetime.fromisoformat(payload["startPublishedDate"].replace("Z", "+00:00"))
+        age_days = (datetime.now(timezone.utc) - start).days
+        self.assertIn(age_days, (9, 10, 11))
+
+        self.assertEqual(len(rows), len(config.assets))
+        self.assertTrue(all("_asset_hint" in row for row in rows))
+
+    def test_query_names_the_instrument(self):
+        config = load_config(ROOT)
+        seen = []
+
+        with mock.patch.object(exa, "http_json", side_effect=lambda m, u, **k: seen.append(k) or {"results": []}):
+            exa.fetch_news(config, "k", days=5)
+
+        for asset, kwargs in zip(config.assets, seen):
+            query = kwargs["payload"]["query"]
+            self.assertIn(asset.symbol, query)
+            self.assertIn(asset.name, query)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -71,11 +71,12 @@ Author: Samar Rai · samarrai2612@gmail.com · v1.1.0
 - [x] Technical levels are causal; support below price, resistance above; RSI bounded; flat series neutral
 - [x] Position engine: long stop below / target above, short mirrored, thin edge stays flat
 - [x] Feature vector length matches `FEATURE_NAMES`
+- [x] Live clients: actor URL escaping, bearer header, payload shape, response unwrapping, error payloads, day cache, LIHKG keyword budget, KRX stock codes + KST date, Exa payload + one search per asset
 - [x] End-to-end demo: report + metrics produced, deterministic
 - [x] Watermark present, removal detected
 - [x] CLI smoke test (`doctor`)
 
-63 tests, under one second.
+78 tests, under one second.
 
 ## Fix log (found during build)
 

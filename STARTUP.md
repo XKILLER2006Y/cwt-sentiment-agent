@@ -13,7 +13,7 @@ cd cwt-sentiment-agent
 python run.py doctor      # config, tokens, actor IDs, output dir
 python run.py demo        # synthetic 10-day run, writes out/report.html
 python run.py verify      # watermark + sha256 check on the report
-python run.py selftest    # 63 unit tests
+python run.py selftest    # 78 unit tests
 ```
 
 - `demo` is deterministic: same seed → same numbers → same report.
